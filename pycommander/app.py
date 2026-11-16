@@ -148,6 +148,12 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = datetime.now().strftime("%Y/%m/%d")
 VERSION_HISTORY = (
+    ("v0.19.5", "2026/11/17", (
+        "Improved: Control indicators share scanline coverage to reduce first-use rendering cost without changing their pixels.",
+        "Fixed: Snapped-window borders are preserved; normal work-area fitting is recorded as Info rather than a lost-window warning.",
+        "Added: Folder read diagnostics retain safe worker stages and source frames without transferring traceback objects.",
+        "Added: File operation photo summaries include bounded failure categories and OS/Shell codes without paths.",
+    )),
     ("v0.19.4", "2026/11/12", (
         "Fixed: F3 Preview recovers offscreen positions and fits the current monitor after activation, display changes and scaling.",
         "Improved: Windows folder listings reuse enumeration metadata instead of reopening ordinary files for attributes and size.",
@@ -6223,6 +6229,7 @@ class Commander(tk.Tk):
                 self._auto_font_busy = False
                 self._schedule_auto_font_size()
 
+    @latency_action('Apply interface scale')
     def apply_font_size(self, save: bool = True) -> None:
         scale = self._font_scales.get(self.font_size_var.get(), 1.0)
         if self.font_size_var.get() not in self._font_scales:
@@ -6406,8 +6413,9 @@ class Commander(tk.Tk):
             # Known operations and counts only: never emit raw paths/messages
             # from handled filesystem failures to the automatic audit stream.
             operation=verb if verb in ('Copy','Move','Paste','Recycle','Permanent delete','Delete from Archive','Safe Sync') else 'File operation'
-            self.debug_log.event('operation.partial.failed',severity='ERROR',operation=operation,
+            self.debug_log.event('operation.partial.failed',severity='ERROR',include_context=False,operation=operation,
                 completed=len(result.completed),skipped=len(result.skipped),failed=len(result.failures),
+                failures=[failure.safe_diagnostic() for failure in result.failures[:4]],
                 reason=f'{operation}: {len(result.completed)} completed, {len(result.skipped)} skipped, {len(result.failures)} failed.')
         return OperationResultWindow(self,verb,result,retry)
 

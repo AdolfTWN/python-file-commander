@@ -55,9 +55,9 @@ def visible_window_target(rect, work_areas, frame_margin=8, *, fit=False):
         # but require a usable strip of the actual title bar, not just file rows.
         if overlap >= min(160, width) and y1-frame_margin <= top <= y2-40:
             if fit:
-                if (x1-frame_margin<=left<=x1 and y1-frame_margin<=top<=y1
-                        and x2<=right<=x2+frame_margin and y2<=bottom<=y2+frame_margin):
-                    return None  # Keep a valid maximized frame/resize border.
+                if (left>=x1-frame_margin and top>=y1-frame_margin
+                        and right<=x2+frame_margin and bottom<=y2+frame_margin):
+                    return None  # Also preserve snapped-window invisible borders.
                 w,h=min(width,x2-x1),min(height,y2-y1)
                 x,y=max(x1,min(left,x2-w)),max(y1,min(top,y2-h))
                 if (x,y,w,h)!=(left,top,width,height):return x,y,w,h
@@ -169,10 +169,10 @@ class WindowVisibilityGuard:
             self.previous=None
             self._failure()
 
-    def _record(self, event, **details):
+    def _record(self, event, severity='WARNING', **details):
         log=getattr(self.widget._root(), 'debug_log', None)
         if log is not None:
-            log.event(event, severity='WARNING', include_context=False,
+            log.event(event, severity=severity, automatic=True, include_context=False,
                       window=dict(role=self.role, **details))
 
     def _failure(self):
@@ -205,7 +205,8 @@ class WindowVisibilityGuard:
                     x, y, width, height = target
                     self.widget.geometry(f'{width}x{height}+{x}+{y}')
                 if time.monotonic()-self._last_notice>=5:
-                    self._record('window.placement.recovery', before=list(snapshot[0]),
+                    unreachable=visible_window_target(*snapshot,fit=False) is not None
+                    self._record('window.placement.recovery',severity='WARNING' if unreachable else 'INFO',before=list(snapshot[0]),
                                  target=list(target), work_areas=[list(a) for a in snapshot[1][:8]],
                                  reason='Fit current work area' if fit else 'Outside current display')
                     self._last_notice=time.monotonic()

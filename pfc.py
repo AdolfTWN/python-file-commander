@@ -21,6 +21,10 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    'Improved: Control indicators share scanline coverage to reduce first-use rendering cost without changing their pixels.': ('改善：控制項圖示共用掃描線覆蓋資料，減少首次繪製成本，保留相同像素。','改善：控件图标复用扫描线覆盖数据，减少首次绘制成本，保留相同像素。','개선: 컨트롤 표시기의 스캔라인 데이터를 공유하여 픽셀을 유지하면서 최초 렌더링 비용을 줄입니다.'),
+    'Fixed: Snapped-window borders are preserved; normal work-area fitting is recorded as Info rather than a lost-window warning.': ('修正：保留貼齊視窗的邊框；一般工作區調整記為資訊，不再視為離屏警告。','修正：保留贴靠窗口的边框；一般工作区调整记为信息，不再视为离屏警告。','수정: 스냅 창 테두리를 유지하고 정상적인 작업 영역 맞춤은 경고 대신 정보로 기록합니다.'),
+    'Added: Folder read diagnostics retain safe worker stages and source frames without transferring traceback objects.': ('新增：資料夾讀取診斷保留安全的背景步驟與程式位置，不傳遞 traceback 物件。','新增：文件夹读取诊断保留安全的后台步骤与程序位置，不传递 traceback 对象。','추가: 폴더 읽기 진단에 traceback 객체 없이 안전한 작업 단계와 소스 위치를 보존합니다.'),
+    'Added: File operation photo summaries include bounded failure categories and OS/Shell codes without paths.': ('新增：檔案操作拍照摘要顯示有限筆數的失敗分類與 OS／Shell 代碼，不記錄路徑。','新增：文件操作拍照摘要显示有限条数的失败分类与 OS／Shell 代码，不记录路径。','추가: 파일 작업 촬영용 요약에 경로 없이 제한된 실패 분류와 OS/Shell 코드를 표시합니다.'),
     'Fixed: F3 Preview recovers offscreen positions and fits the current monitor after activation, display changes and scaling.': ('修正：F3 預覽在喚出、螢幕切換及縮放後，會找回離屏位置並符合目前螢幕範圍。','修正：F3 预览在唤出、屏幕切换及缩放后，会找回离屏位置并适配当前屏幕范围。','수정: F3 미리보기를 활성화하거나 화면 및 배율을 변경하면 현재 모니터 안으로 복구합니다.'),
     'Improved: Windows folder listings reuse enumeration metadata instead of reopening ordinary files for attributes and size.': ('改善：Windows 檔案清單重用目錄列舉資料，不再逐一重新開啟一般檔案查詢屬性與大小。','改善：Windows 文件列表复用目录枚举数据，不再逐一重新打开普通文件查询属性与大小。','개선: Windows 폴더 목록은 일반 파일을 다시 열지 않고 디렉터리 열거 메타데이터를 재사용합니다.'),
     'Added: Automatic window-placement diagnostics include a photo-ready geometry summary without document names.': ('新增：視窗位置自動診斷提供可拍照的位置摘要，不包含文件名稱。','新增：窗口位置自动诊断提供可拍照的位置摘要，不包含文档名称。','추가: 창 위치 자동 진단은 문서 이름 없이 촬영 가능한 위치 요약을 제공합니다.'),
@@ -1660,6 +1664,31 @@ class OperationFailure:
     source: Path
     target: Path | None
     message: str
+    diagnostic: dict = field(default_factory=dict)
+
+    def safe_diagnostic(self):
+        """Fixed categories/numeric codes only, never the path-bearing message."""
+        reasons={'not_found','access_denied','network_recycle_unsupported','cancelled',
+                 'shell_error','filesystem_error','operation_error'}
+        kinds={'FileNotFoundError','PermissionError','OSError','FileExistsError',
+               'NotADirectoryError','IsADirectoryError','TimeoutError','BlockingIOError'}
+        result=dict(reason=self.diagnostic.get('reason') if self.diagnostic.get('reason') in reasons else 'operation_error')
+        if self.diagnostic.get('error') in kinds:result['error']=self.diagnostic['error']
+        for key in ('errno','winerror','shell_code'):
+            if type(self.diagnostic.get(key)) is int:result[key]=self.diagnostic[key]
+        if type(self.diagnostic.get('aborted')) is bool:result['aborted']=self.diagnostic['aborted']
+        return result
+
+
+def _operation_failure(source, target, exc):
+    reason=('not_found' if isinstance(exc,FileNotFoundError) else
+            'access_denied' if isinstance(exc,PermissionError) else
+            'filesystem_error' if isinstance(exc,OSError) else 'operation_error')
+    detail=dict(reason=reason,error=type(exc).__name__)
+    for key in ('errno','winerror'):
+        value=getattr(exc,key,None)
+        if type(value) is int:detail[key]=value
+    return OperationFailure(source,target,str(exc),detail)
 
 
 @dataclass
@@ -1783,7 +1812,7 @@ def transfer_items(items: list[Path], destination: Path, move: bool = False,
                 _copy_or_move(source, target, move)
             result.completed.append(source)
         except (OSError, shutil.Error, ValueError) as exc:
-            result.failures.append(OperationFailure(source, target, str(exc)))
+            result.failures.append(_operation_failure(source, target, exc))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -1861,7 +1890,7 @@ def delete_items(items: list[Path], continue_on_error: bool = True,
                 _remove_existing(item)
             result.completed.append(item)
         except OSError as exc:
-            result.failures.append(OperationFailure(item, None, str(exc)))
+            result.failures.append(_operation_failure(item, None, exc))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -1906,7 +1935,7 @@ def recycle_items(items: list[Path], continue_on_error: bool = True,
                         shutil.move(str(target), str(item))
                     except (OSError, shutil.Error):
                         pass
-                result.failures.append(OperationFailure(item, None, str(exc)))
+                result.failures.append(_operation_failure(item, None, exc))
                 if not continue_on_error:
                     result.skipped.extend(items[index + 1:])
                     break
@@ -1922,7 +1951,8 @@ def recycle_items(items: list[Path], continue_on_error: bool = True,
             progress(0, 0, item.name)
         if str(item).startswith("\\\\") or (item.anchor and kernel32.GetDriveTypeW(str(item.anchor)) == 4):
             result.failures.append(OperationFailure(
-                item, None, "Network locations do not provide a safe Windows Recycle Bin. Use Shift+Del explicitly."))
+                item, None, "Network locations do not provide a safe Windows Recycle Bin. Use Shift+Del explicitly.",
+                dict(reason='network_recycle_unsupported')))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -1936,7 +1966,9 @@ def recycle_items(items: list[Path], continue_on_error: bool = True,
                 progress(index + 1, len(items), item.name)
         else:
             message = "Recycle operation was cancelled." if operation.fAnyOperationsAborted else f"Windows error 0x{code:04X}"
-            result.failures.append(OperationFailure(item, None, message))
+            result.failures.append(OperationFailure(item, None, message,
+                dict(reason='cancelled' if operation.fAnyOperationsAborted else 'shell_error',
+                     shell_code=code,aborted=bool(operation.fAnyOperationsAborted))))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -2361,6 +2393,7 @@ class DirectoryRead:
         self.cancelled, self.done = threading.Event(), threading.Event()
         self.result = self.error = None
         self.finished = None
+        self.stage = 'Queue folder read'
 
     def cancel(self):
         self.cancelled.set()
@@ -2414,13 +2447,17 @@ class DirectoryReads:
                     if job.cancelled.is_set():
                         raise DirectoryReadCancelled()
                     if job.resolve:
+                        job.stage='Resolve folder path'
                         folder = folder.expanduser().resolve()
+                        job.stage='Check folder type'
                         if not folder.is_dir():
                             raise NotADirectoryError(folder)
+                    job.stage='Enumerate folder entries'
                     rows = directory_items(folder, hidden, system, reveal,
                                            latency=job.monitor, cancelled=job.cancelled)
                     if job.monitor is not None:
                         job.monitor.rows(len(rows))
+                    job.stage='Compare folder snapshot'
                     return folder, rows, listing_signature(rows)
                 result = (read() if job.monitor is None else
                           job.monitor.action('Read folder in background', read))
@@ -2430,15 +2467,31 @@ class DirectoryReads:
                 job.cancelled.set()
             except OSError as exc:
                 # Do not transfer worker traceback frames/locals to Tk.
+                exc._pfc_worker_diagnostic=self._diagnostic(job,exc)
+                exc.__context__=exc.__cause__=None
                 job.error = exc.with_traceback(None)
             except Exception as exc:
                 # An unexpected reader failure must wake its UI consumer too.
                 job.error = OSError('Folder reader failed: '+type(exc).__name__)
+                job.error._pfc_worker_diagnostic=self._diagnostic(job,exc)
             finally:
                 job.finished = time.monotonic()
                 job.done.set()
                 with self._condition:
                     self._running.discard(job)
+
+    @staticmethod
+    def _diagnostic(job, exc):
+        # Detached dictionaries only: no exception/traceback/frame ownership
+        # crosses to Tk, and no source lines, path arguments or locals are read.
+        frames=[];tb=exc.__traceback__;source=Path(__file__)
+        while tb is not None:
+            code=tb.tb_frame.f_code;path=Path(code.co_filename)
+            if path==source or path.parent==source.parent:
+                frames.append(dict(module=path.name,line=tb.tb_lineno,function=code.co_name))
+            tb=tb.tb_next
+        return dict(frames=frames[-6:],stage=job.stage,error=type(exc).__name__,
+                    location='UNC path' if str(job.arguments[0]).startswith('\\\\') else 'non-UNC path')
 
     def close(self):
         with self._condition:
@@ -7386,9 +7439,9 @@ def visible_window_target(rect, work_areas, frame_margin=8, *, fit=False):
         # but require a usable strip of the actual title bar, not just file rows.
         if overlap >= min(160, width) and y1-frame_margin <= top <= y2-40:
             if fit:
-                if (x1-frame_margin<=left<=x1 and y1-frame_margin<=top<=y1
-                        and x2<=right<=x2+frame_margin and y2<=bottom<=y2+frame_margin):
-                    return None  # Keep a valid maximized frame/resize border.
+                if (left>=x1-frame_margin and top>=y1-frame_margin
+                        and right<=x2+frame_margin and bottom<=y2+frame_margin):
+                    return None  # Also preserve snapped-window invisible borders.
                 w,h=min(width,x2-x1),min(height,y2-y1)
                 x,y=max(x1,min(left,x2-w)),max(y1,min(top,y2-h))
                 if (x,y,w,h)!=(left,top,width,height):return x,y,w,h
@@ -7500,10 +7553,10 @@ class WindowVisibilityGuard:
             self.previous=None
             self._failure()
 
-    def _record(self, event, **details):
+    def _record(self, event, severity='WARNING', **details):
         log=getattr(self.widget._root(), 'debug_log', None)
         if log is not None:
-            log.event(event, severity='WARNING', include_context=False,
+            log.event(event, severity=severity, automatic=True, include_context=False,
                       window=dict(role=self.role, **details))
 
     def _failure(self):
@@ -7536,7 +7589,8 @@ class WindowVisibilityGuard:
                     x, y, width, height = target
                     self.widget.geometry(f'{width}x{height}+{x}+{y}')
                 if time.monotonic()-self._last_notice>=5:
-                    self._record('window.placement.recovery', before=list(snapshot[0]),
+                    unreachable=visible_window_target(*snapshot,fit=False) is not None
+                    self._record('window.placement.recovery',severity='WARNING' if unreachable else 'INFO',before=list(snapshot[0]),
                                  target=list(target), work_areas=[list(a) for a in snapshot[1][:8]],
                                  reason='Fit current work area' if fit else 'Outside current display')
                     self._last_notice=time.monotonic()
@@ -7975,6 +8029,28 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    read=row.get('read')
+    if isinstance(read,dict):
+        lines.append('Folder read: '+str(read.get('stage','Unknown stage'))+' · '+str(read.get('location','unknown')))
+        if read.get('error'):lines.append('Worker error: '+str(read['error']))
+    if row.get('errno') is not None or row.get('winerror') is not None:
+        lines.append('OS codes: errno '+str(row.get('errno') if row.get('errno') is not None else '—')+
+                     ' · winerror '+str(row.get('winerror') if row.get('winerror') is not None else '—'))
+    failures=row.get('failures')
+    if isinstance(failures,list):
+        lines.append(str(row.get('operation','File operation'))+': '+str(row.get('completed',0))+
+                     ' completed · '+str(row.get('skipped',0))+' skipped · '+str(row.get('failed',0))+' failed')
+        for number,failure in enumerate(failures[:4],1):
+            reason=failure.get('reason','operation_error')
+            description={'not_found':'Path missing or unavailable','access_denied':'Access denied',
+                'network_recycle_unsupported':'Network location has no safe Recycle Bin',
+                'cancelled':'Windows Shell reported cancellation; verify item state',
+                'shell_error':'Windows Shell recycle failure','filesystem_error':'Filesystem failure',
+                'operation_error':'Unclassified operation failure'}.get(reason,'Unclassified operation failure')
+            codes=['%s=%s'%(k,('0x%08X'%(failure[k]&0xffffffff)) if k=='shell_code' else failure[k])
+                   for k in ('error','errno','winerror','shell_code','aborted') if k in failure]
+            lines.append(str(number)+'. '+description+(' · '+', '.join(codes) if codes else ''))
+        if row.get('failed',0)>4:lines.append('Additional failures: '+str(row['failed']-4))
     placement=row.get('window')
     if isinstance(placement,dict):
         lines.append('Window: '+str(placement.get('role','Window')))
@@ -7987,7 +8063,7 @@ def diagnostic_summary(row):
         root=frames[-1]
         label='Python stack: ' if row.get('event')=='process.native_crash' else 'Location: '
         lines.append(label+str(root.get('module','?'))+':'+str(root.get('line','?'))+' · '+str(root.get('function','?')))
-    if row.get('reason'):lines.append(str(row['reason']))
+    if row.get('reason') and not isinstance(failures,list):lines.append(str(row['reason']))
     if row.get('native_code'):lines[0]+=' · '+str(row['native_code'])
     runtime=row.get('runtime',{})
     if runtime:
@@ -8183,6 +8259,10 @@ class DiagnosticLog:
         if tkmodule is not None:runtime['tk']='Tk '+str(tkmodule.TkVersion)
         runtime.update(self.runtime)
         data = dict(error=type(exc).__name__, frames=frames, incident=incident,runtime=runtime)
+        worker=getattr(exc,'_pfc_worker_diagnostic',None)
+        if isinstance(worker,dict):
+            data['read']={k:worker[k] for k in ('stage','location','error') if k in worker}
+            if worker.get('frames'):data['frames']=worker['frames']
         # Allow only an exact known interpreter message, never arbitrary text
         # (which may contain paths, source lines or NDA document values).
         if isinstance(exc,TypeError) and exc.args == ("int() argument must be a string, a bytes-like object or a real number, not '_tkinter.Tcl_Obj'",):
@@ -8190,6 +8270,8 @@ class DiagnosticLog:
         if isinstance(exc,RuntimeError) and exc.args==('main thread is not in main loop',):
             data['reason']='Tk resource accessed outside the UI thread'
         if isinstance(exc, OSError): data.update(errno=exc.errno, winerror=getattr(exc,'winerror',None))
+        if isinstance(exc, FileNotFoundError):data['reason']='Path no longer exists or is unavailable.'
+        elif isinstance(exc, PermissionError):data['reason']='Access denied by the operating system.'
         if isinstance(exc, NameError) and getattr(exc,'name',None): data['name'] = exc.name
         if tkmodule is not None and isinstance(exc,tkmodule.TclError):
             missing=re.fullmatch(r'invalid command name "[0-9]+([A-Za-z_][A-Za-z_0-9]{0,60})"',str(exc))
@@ -9559,12 +9641,15 @@ class SettingsSamplePreview(ttk.Frame):
 """Categorized, draft-first preferences. No filesystem scanning or network preview."""
 import os
 import math
+import struct
+import zlib
 from pathlib import Path
 import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk, filedialog, messagebox
 from datetime import datetime
 from functools import lru_cache
+
 
 
 
@@ -9585,32 +9670,81 @@ SETTINGS_CATEGORIES = (
 )
 
 
+@lru_cache(maxsize=24)
+def _choice_coverage(size, kind, selected):
+    """Four-sample antialiasing by scanline spans, not per-sample geometry.
+
+    Only detached bytes are cached. Geometry is shared across theme/disabled
+    states; Tk images remain owned by their interpreter as before.
+    """
+    extent=size*4;unit=extent/20;mask=bytearray(extent*extent)
+    def fill(y,lo,hi,value):
+        left=max(0,math.ceil(lo*unit-.5));right=min(extent,math.floor(hi*unit-.5)+1)
+        if right>left:mask[y*extent+left:y*extent+right]=bytes((value,))*(right-left)
+    def circle(y,py,cx,cy,r,value):
+        squared=r*r-(py-cy)**2
+        if squared>=0:
+            half=math.sqrt(squared);fill(y,cx-half,cx+half,value)
+    def rounded(y,py,lo,hi,r,value):
+        dy=py-max(lo+r,min(py,hi-r));squared=r*r-dy*dy
+        if squared>=0:
+            half=math.sqrt(squared);fill(y,lo+r-half,hi-r+half,value)
+    def capsule(y,py,x1,y1,x2,y2,r):
+        circle(y,py,x1,y1,r,3);circle(y,py,x2,y2,r,3)
+        length=math.hypot(x2-x1,y2-y1);nx=-(y2-y1)*r/length;ny=(x2-x1)*r/length
+        points=((x1+nx,y1+ny),(x2+nx,y2+ny),(x2-nx,y2-ny),(x1-nx,y1-ny))
+        intersections=[]
+        for (ax,ay),(bx,by) in zip(points,points[1:]+points[:1]):
+            if ay!=by and min(ay,by)<=py<=max(ay,by):
+                intersections.append(ax+(py-ay)*(bx-ax)/(by-ay))
+        if intersections:fill(y,min(intersections),max(intersections),3)
+    for y in range(extent):
+        py=(y+.5)/unit
+        if kind=='check':
+            rounded(y,py,1,19,2.3,1);rounded(y,py,2.2,17.8,1.2,2)
+            if selected:
+                capsule(y,py,5,10,8.5,13.5,1.15);capsule(y,py,8.5,13.5,15,6.5,1.15)
+        else:
+            circle(y,py,10,10,9,1);circle(y,py,10,10,7.8,2)
+            if selected:circle(y,py,10,10,4.5,3)
+    coverage=bytearray()
+    for row in range(size):
+        for column in range(size):
+            start=row*4*extent+column*4
+            samples=(mask[start:start+4]+mask[start+extent:start+extent+4]+
+                     mask[start+2*extent:start+2*extent+4]+mask[start+3*extent:start+3*extent+4])
+            coverage.extend((samples.count(1),samples.count(2),samples.count(3)))
+    return bytes(coverage)
+
+
+def _choice_png(size, kind, selected, colors):
+    edge,face,ink=map(_hex_rgba,colors);coverage=_choice_coverage(size,kind,selected)
+    rgba=bytearray();palette={}
+    for row in range(size):
+        rgba.append(0)
+        for position in range(row*size*3,(row+1)*size*3,3):
+            counts=coverage[position:position+3]
+            pixel=palette.get(counts)
+            if pixel is None:
+                a,b,c=counts;total=a+b+c
+                pixel=bytes((*[round((a*edge[i]+b*face[i]+c*ink[i])/total) if total else 0
+                                for i in range(3)],round(total*255/16)))
+                palette[counts]=pixel
+            rgba.extend(pixel)
+    header=struct.pack('>IIBBBBB',size,size,8,6,0,0,0)
+    return b'\x89PNG\r\n\x1a\n'+_chunk(b'IHDR',header)+_chunk(b'IDAT',zlib.compress(bytes(rgba),9))+_chunk(b'IEND',b'')
+
+
 @lru_cache(maxsize=48)
 def settings_check_icon_png(size, selected, disabled, dark):
     """A crisp tick (never the Clam theme's X), independent of installed fonts."""
-    supersample=4;extent=size*supersample;unit=extent/20
-    pixels=bytearray(extent*extent*4)
     if disabled:
         edge,face,ink=('#657380','#394550','#a3afba') if dark else ('#aeb8c2','#e2e6ea','#657380')
     elif selected:
         edge,face,ink=('#8bc8ff','#8bc8ff','#153449') if dark else ('#176fbc','#176fbc','#ffffff')
     else:
         edge,face,ink=('#a9bbc9','#252d35','#ffffff') if dark else ('#5b6c7b','#ffffff','#153449')
-    edge,face,ink=map(_hex_rgba,(edge,face,ink))
-    def rounded(x,y,lo,hi,r):
-        cx=max(lo+r,min(x,hi-r));cy=max(lo+r,min(y,hi-r))
-        return (x-cx)**2+(y-cy)**2<=r*r
-    for y in range(extent):
-        py=(y+.5)/unit
-        for x in range(extent):
-            px=(x+.5)/unit
-            if not rounded(px,py,1,19,2.3):continue
-            color=face if rounded(px,py,2.2,17.8,1.2) else edge
-            if selected and min(_distance_to_segment(px,py,5,10,8.5,13.5),
-                                _distance_to_segment(px,py,8.5,13.5,15,6.5))<=1.15:
-                color=ink
-            start=(y*extent+x)*4;pixels[start:start+4]=bytes(color)
-    return _rgba_png_downsample(pixels,size,supersample)
+    return _choice_png(size,'check',selected,(edge,face,ink))
 
 
 def readable_check_style(owner, font, dark=False, prefix='Prefs'):
@@ -9621,20 +9755,11 @@ def readable_check_style(owner, font, dark=False, prefix='Prefs'):
 @lru_cache(maxsize=48)
 def settings_radio_icon_png(size, selected, disabled, dark):
     """Round radio indicator with a distinct dot, at the text's reading scale."""
-    supersample = 4; extent = size * supersample; unit = extent / 20
-    pixels = bytearray(extent * extent * 4)
     edge, face, ink = (('#657380', '#394550', '#a3afba') if dark else
                        ('#aeb8c2', '#e2e6ea', '#657380')) if disabled else (
                       ('#a9bbc9', '#252d35', '#8bc8ff') if dark else
                       ('#5b6c7b', '#ffffff', '#176fbc'))
-    edge, face, ink = map(_hex_rgba, (edge, face, ink))
-    for y in range(extent):
-        for x in range(extent):
-            distance = math.hypot((x+.5)/unit-10, (y+.5)/unit-10)
-            if distance > 9: continue
-            color = ink if selected and distance <= 4.5 else face if distance <= 7.8 else edge
-            start = (y*extent+x)*4; pixels[start:start+4] = bytes(color)
-    return _rgba_png_downsample(pixels, size, supersample)
+    return _choice_png(size,'radio',selected,(edge,face,ink))
 
 
 def _readable_choice_style(owner, font, dark, prefix, kind):
@@ -9649,9 +9774,10 @@ def _readable_choice_style(owner, font, dark, prefix, kind):
     key = (prefix, size, dark) if kind == 'Checkbutton' else (prefix, kind, size, dark)
     render = settings_check_icon_png if kind == 'Checkbutton' else settings_radio_icon_png
     if key not in cache:
-        cache[key] = {state: tk.PhotoImage(master=root,
-            data=render(size, *state, dark), format='png')
-            for state in ((False, False), (True, False), (False, True), (True, True))}
+        cache[key] = latency_call(getattr(root,'_ui_latency',None),
+            'Generate control indicators ('+str(size)+' px)',
+            lambda:{state:tk.PhotoImage(master=root,data=render(size,*state,dark),format='png')
+                    for state in ((False,False),(True,False),(False,True),(True,True))})
     images = cache[key]
     name = f'PFC.{prefix}.{kind}.{size}.{int(dark)}.indicator'
     gap = max(4, round(size*.3))
@@ -43033,7 +43159,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-__version__ = "0.19.4"
+__version__ = "0.19.5"
 
 
 
@@ -43157,8 +43283,14 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
     return text[:left] + marker + text[-right:]
 
 # The single-file builder replaces this fallback with a fixed date literal.
-BUILD_DATE = "2026/11/12"
+BUILD_DATE = "2026/11/17"
 VERSION_HISTORY = (
+    ("v0.19.5", "2026/11/17", (
+        "Improved: Control indicators share scanline coverage to reduce first-use rendering cost without changing their pixels.",
+        "Fixed: Snapped-window borders are preserved; normal work-area fitting is recorded as Info rather than a lost-window warning.",
+        "Added: Folder read diagnostics retain safe worker stages and source frames without transferring traceback objects.",
+        "Added: File operation photo summaries include bounded failure categories and OS/Shell codes without paths.",
+    )),
     ("v0.19.4", "2026/11/12", (
         "Fixed: F3 Preview recovers offscreen positions and fits the current monitor after activation, display changes and scaling.",
         "Improved: Windows folder listings reuse enumeration metadata instead of reopening ordinary files for attributes and size.",
@@ -49234,6 +49366,7 @@ class Commander(tk.Tk):
                 self._auto_font_busy = False
                 self._schedule_auto_font_size()
 
+    @latency_action('Apply interface scale')
     def apply_font_size(self, save: bool = True) -> None:
         scale = self._font_scales.get(self.font_size_var.get(), 1.0)
         if self.font_size_var.get() not in self._font_scales:
@@ -49417,8 +49550,9 @@ class Commander(tk.Tk):
             # Known operations and counts only: never emit raw paths/messages
             # from handled filesystem failures to the automatic audit stream.
             operation=verb if verb in ('Copy','Move','Paste','Recycle','Permanent delete','Delete from Archive','Safe Sync') else 'File operation'
-            self.debug_log.event('operation.partial.failed',severity='ERROR',operation=operation,
+            self.debug_log.event('operation.partial.failed',severity='ERROR',include_context=False,operation=operation,
                 completed=len(result.completed),skipped=len(result.skipped),failed=len(result.failures),
+                failures=[failure.safe_diagnostic() for failure in result.failures[:4]],
                 reason=f'{operation}: {len(result.completed)} completed, {len(result.skipped)} skipped, {len(result.failures)} failed.')
         return OperationResultWindow(self,verb,result,retry)
 

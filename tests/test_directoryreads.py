@@ -46,6 +46,11 @@ class DirectoryReadsTests(unittest.TestCase):
                 self.assertTrue(job.done.wait(2))
                 self.assertIsInstance(job.error,OSError)
                 self.assertIsNone(job.error.__traceback__)
+                details=job.error._pfc_worker_diagnostic
+                self.assertEqual(details['stage'],'Enumerate folder entries')
+                self.assertEqual(details['error'],'FileNotFoundError')
+                self.assertTrue(details['frames'])
+                self.assertNotIn(raw,repr(details))
             finally:
                 reader.close()
                 for worker in reader._threads:worker.join(2)

@@ -1,8 +1,10 @@
 import struct
 import unittest
 import zlib
+import hashlib
+import itertools
 
-from pycommander.settings import settings_check_icon_png
+from pycommander.settings import settings_check_icon_png,settings_radio_icon_png
 
 
 def pixels(png):
@@ -17,6 +19,20 @@ def pixels(png):
 
 
 class SettingsCheckIconTests(unittest.TestCase):
+    def test_reference_0194_png_bytes_at_small_and_large_reading_sizes(self):
+        golden={18:'9395d38405cc1ba94a8c83a0584d2075e47543d2c0440ab2cca6b4bfe64743df',
+            20:'fe831215930eef7ead5f23e19bada0c78bc920614802f9262de0a7f92626e549',
+            24:'fe83ef064b9c4ec028a3275e7b33e98506789328b98d418611fd4ff92f43c93c',
+            36:'fa311b839475f1646b445dcb8a9278e02b1008e7a9dad3446e22f0f1f26c8369',
+            60:'44d28e5a3c48341c03523767d7178b27f69c75b20092323c6b3d58cd3b85e4d8',
+            96:'5788fac9c962d9b88f715a37f938bd3ec003c4969e60f0315736b3bae1358043',
+            128:'51c9e40cbe47f4498294f22eee11be1133a7e0e73b4f489ae96520480ab37e29'}
+        for size,expected in golden.items():
+            digest=hashlib.sha256()
+            for render in (settings_check_icon_png,settings_radio_icon_png):
+                for flags in itertools.product((False,True),repeat=3):digest.update(render(size,*flags))
+            self.assertEqual(digest.hexdigest(),expected,size)
+
     def test_four_distinct_states_and_antialiased_edges(self):
         for size in (18,20,24):
             for dark in (False,True):

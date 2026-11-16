@@ -15,6 +15,24 @@ from pycommander.debuglog import DiagnosticLog, diagnostic_records, diagnostic_i
 
 
 class DebugLogTests(unittest.TestCase):
+    def test_safe_worker_provenance_and_operation_codes_fit_photo_summary(self):
+        with tempfile.TemporaryDirectory() as raw:
+            log=DiagnosticLog('test',raw,automatic=True)
+            try:
+                exc=FileNotFoundError(2,'PRIVATE_PATH')
+                exc._pfc_worker_diagnostic=dict(stage='Enumerate folder entries',location='local',
+                    error='FileNotFoundError',frames=[dict(module='directorydata.py',line=1,function='_work')])
+                log.exception('directory.read.failed',exc,severity='WARNING')
+                row=diagnostic_records(log.snapshot(automatic=True))[-1]
+                card=diagnostic_summary(row)
+                for expected in ('Enumerate folder entries','errno 2','directorydata.py','Path no longer'):
+                    self.assertIn(expected,card)
+                self.assertNotIn('PRIVATE',repr(row))
+                card=diagnostic_summary(dict(operation='Recycle',failed=1,completed=0,skipped=0,
+                    failures=[dict(reason='shell_error',shell_code=32,aborted=False)]))
+                self.assertIn('Windows Shell recycle failure',card);self.assertIn('0x00000020',card)
+            finally:log.close()
+
     def test_placement_recovery_has_a_photo_card_without_document_data(self):
         card=diagnostic_summary(dict(version='test',event='window.placement.recovery',
             window=dict(role='F3 Preview',reason='Outside current display',

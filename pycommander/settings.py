@@ -1,6 +1,8 @@
 """Categorized, draft-first preferences. No filesystem scanning or network preview."""
 import os
 import math
+import struct
+import zlib
 from pathlib import Path
 import tkinter as tk
 import tkinter.font as tkfont
@@ -15,7 +17,8 @@ from .homeprefix import PREFIX_ICONS, prefix_icon
 from .settingsshots import SETTINGS_SHOTS
 from .settingspreview import SettingsSamplePreview, SettingsLayoutPreview
 from .windowplacement import popup_work_area, position_popup_in_work_area
-from .icons import _distance_to_segment, _hex_rgba, _rgba_png_downsample
+from .icons import _hex_rgba, _chunk
+from .latency import latency_call
 from .dialogs import release_owned_variables, release_owned_images, release_owned_fonts
 from .flowlayout import schedule_owned_idle
 
@@ -27,32 +30,81 @@ SETTINGS_CATEGORIES = (
 )
 
 
+@lru_cache(maxsize=24)
+def _choice_coverage(size, kind, selected):
+    """Four-sample antialiasing by scanline spans, not per-sample geometry.
+
+    Only detached bytes are cached. Geometry is shared across theme/disabled
+    states; Tk images remain owned by their interpreter as before.
+    """
+    extent=size*4;unit=extent/20;mask=bytearray(extent*extent)
+    def fill(y,lo,hi,value):
+        left=max(0,math.ceil(lo*unit-.5));right=min(extent,math.floor(hi*unit-.5)+1)
+        if right>left:mask[y*extent+left:y*extent+right]=bytes((value,))*(right-left)
+    def circle(y,py,cx,cy,r,value):
+        squared=r*r-(py-cy)**2
+        if squared>=0:
+            half=math.sqrt(squared);fill(y,cx-half,cx+half,value)
+    def rounded(y,py,lo,hi,r,value):
+        dy=py-max(lo+r,min(py,hi-r));squared=r*r-dy*dy
+        if squared>=0:
+            half=math.sqrt(squared);fill(y,lo+r-half,hi-r+half,value)
+    def capsule(y,py,x1,y1,x2,y2,r):
+        circle(y,py,x1,y1,r,3);circle(y,py,x2,y2,r,3)
+        length=math.hypot(x2-x1,y2-y1);nx=-(y2-y1)*r/length;ny=(x2-x1)*r/length
+        points=((x1+nx,y1+ny),(x2+nx,y2+ny),(x2-nx,y2-ny),(x1-nx,y1-ny))
+        intersections=[]
+        for (ax,ay),(bx,by) in zip(points,points[1:]+points[:1]):
+            if ay!=by and min(ay,by)<=py<=max(ay,by):
+                intersections.append(ax+(py-ay)*(bx-ax)/(by-ay))
+        if intersections:fill(y,min(intersections),max(intersections),3)
+    for y in range(extent):
+        py=(y+.5)/unit
+        if kind=='check':
+            rounded(y,py,1,19,2.3,1);rounded(y,py,2.2,17.8,1.2,2)
+            if selected:
+                capsule(y,py,5,10,8.5,13.5,1.15);capsule(y,py,8.5,13.5,15,6.5,1.15)
+        else:
+            circle(y,py,10,10,9,1);circle(y,py,10,10,7.8,2)
+            if selected:circle(y,py,10,10,4.5,3)
+    coverage=bytearray()
+    for row in range(size):
+        for column in range(size):
+            start=row*4*extent+column*4
+            samples=(mask[start:start+4]+mask[start+extent:start+extent+4]+
+                     mask[start+2*extent:start+2*extent+4]+mask[start+3*extent:start+3*extent+4])
+            coverage.extend((samples.count(1),samples.count(2),samples.count(3)))
+    return bytes(coverage)
+
+
+def _choice_png(size, kind, selected, colors):
+    edge,face,ink=map(_hex_rgba,colors);coverage=_choice_coverage(size,kind,selected)
+    rgba=bytearray();palette={}
+    for row in range(size):
+        rgba.append(0)
+        for position in range(row*size*3,(row+1)*size*3,3):
+            counts=coverage[position:position+3]
+            pixel=palette.get(counts)
+            if pixel is None:
+                a,b,c=counts;total=a+b+c
+                pixel=bytes((*[round((a*edge[i]+b*face[i]+c*ink[i])/total) if total else 0
+                                for i in range(3)],round(total*255/16)))
+                palette[counts]=pixel
+            rgba.extend(pixel)
+    header=struct.pack('>IIBBBBB',size,size,8,6,0,0,0)
+    return b'\x89PNG\r\n\x1a\n'+_chunk(b'IHDR',header)+_chunk(b'IDAT',zlib.compress(bytes(rgba),9))+_chunk(b'IEND',b'')
+
+
 @lru_cache(maxsize=48)
 def settings_check_icon_png(size, selected, disabled, dark):
     """A crisp tick (never the Clam theme's X), independent of installed fonts."""
-    supersample=4;extent=size*supersample;unit=extent/20
-    pixels=bytearray(extent*extent*4)
     if disabled:
         edge,face,ink=('#657380','#394550','#a3afba') if dark else ('#aeb8c2','#e2e6ea','#657380')
     elif selected:
         edge,face,ink=('#8bc8ff','#8bc8ff','#153449') if dark else ('#176fbc','#176fbc','#ffffff')
     else:
         edge,face,ink=('#a9bbc9','#252d35','#ffffff') if dark else ('#5b6c7b','#ffffff','#153449')
-    edge,face,ink=map(_hex_rgba,(edge,face,ink))
-    def rounded(x,y,lo,hi,r):
-        cx=max(lo+r,min(x,hi-r));cy=max(lo+r,min(y,hi-r))
-        return (x-cx)**2+(y-cy)**2<=r*r
-    for y in range(extent):
-        py=(y+.5)/unit
-        for x in range(extent):
-            px=(x+.5)/unit
-            if not rounded(px,py,1,19,2.3):continue
-            color=face if rounded(px,py,2.2,17.8,1.2) else edge
-            if selected and min(_distance_to_segment(px,py,5,10,8.5,13.5),
-                                _distance_to_segment(px,py,8.5,13.5,15,6.5))<=1.15:
-                color=ink
-            start=(y*extent+x)*4;pixels[start:start+4]=bytes(color)
-    return _rgba_png_downsample(pixels,size,supersample)
+    return _choice_png(size,'check',selected,(edge,face,ink))
 
 
 def readable_check_style(owner, font, dark=False, prefix='Prefs'):
@@ -63,20 +115,11 @@ def readable_check_style(owner, font, dark=False, prefix='Prefs'):
 @lru_cache(maxsize=48)
 def settings_radio_icon_png(size, selected, disabled, dark):
     """Round radio indicator with a distinct dot, at the text's reading scale."""
-    supersample = 4; extent = size * supersample; unit = extent / 20
-    pixels = bytearray(extent * extent * 4)
     edge, face, ink = (('#657380', '#394550', '#a3afba') if dark else
                        ('#aeb8c2', '#e2e6ea', '#657380')) if disabled else (
                       ('#a9bbc9', '#252d35', '#8bc8ff') if dark else
                       ('#5b6c7b', '#ffffff', '#176fbc'))
-    edge, face, ink = map(_hex_rgba, (edge, face, ink))
-    for y in range(extent):
-        for x in range(extent):
-            distance = math.hypot((x+.5)/unit-10, (y+.5)/unit-10)
-            if distance > 9: continue
-            color = ink if selected and distance <= 4.5 else face if distance <= 7.8 else edge
-            start = (y*extent+x)*4; pixels[start:start+4] = bytes(color)
-    return _rgba_png_downsample(pixels, size, supersample)
+    return _choice_png(size,'radio',selected,(edge,face,ink))
 
 
 def _readable_choice_style(owner, font, dark, prefix, kind):
@@ -91,9 +134,10 @@ def _readable_choice_style(owner, font, dark, prefix, kind):
     key = (prefix, size, dark) if kind == 'Checkbutton' else (prefix, kind, size, dark)
     render = settings_check_icon_png if kind == 'Checkbutton' else settings_radio_icon_png
     if key not in cache:
-        cache[key] = {state: tk.PhotoImage(master=root,
-            data=render(size, *state, dark), format='png')
-            for state in ((False, False), (True, False), (False, True), (True, True))}
+        cache[key] = latency_call(getattr(root,'_ui_latency',None),
+            'Generate control indicators ('+str(size)+' px)',
+            lambda:{state:tk.PhotoImage(master=root,data=render(size,*state,dark),format='png')
+                    for state in ((False,False),(True,False),(False,True),(True,True))})
     images = cache[key]
     name = f'PFC.{prefix}.{kind}.{size}.{int(dark)}.indicator'
     gap = max(4, round(size*.3))

@@ -103,6 +103,7 @@ class DirectoryRead:
         self.cancelled, self.done = threading.Event(), threading.Event()
         self.result = self.error = None
         self.finished = None
+        self.stage = 'Queue folder read'
 
     def cancel(self):
         self.cancelled.set()
@@ -156,13 +157,17 @@ class DirectoryReads:
                     if job.cancelled.is_set():
                         raise DirectoryReadCancelled()
                     if job.resolve:
+                        job.stage='Resolve folder path'
                         folder = folder.expanduser().resolve()
+                        job.stage='Check folder type'
                         if not folder.is_dir():
                             raise NotADirectoryError(folder)
+                    job.stage='Enumerate folder entries'
                     rows = directory_items(folder, hidden, system, reveal,
                                            latency=job.monitor, cancelled=job.cancelled)
                     if job.monitor is not None:
                         job.monitor.rows(len(rows))
+                    job.stage='Compare folder snapshot'
                     return folder, rows, listing_signature(rows)
                 result = (read() if job.monitor is None else
                           job.monitor.action('Read folder in background', read))
@@ -172,15 +177,31 @@ class DirectoryReads:
                 job.cancelled.set()
             except OSError as exc:
                 # Do not transfer worker traceback frames/locals to Tk.
+                exc._pfc_worker_diagnostic=self._diagnostic(job,exc)
+                exc.__context__=exc.__cause__=None
                 job.error = exc.with_traceback(None)
             except Exception as exc:
                 # An unexpected reader failure must wake its UI consumer too.
                 job.error = OSError('Folder reader failed: '+type(exc).__name__)
+                job.error._pfc_worker_diagnostic=self._diagnostic(job,exc)
             finally:
                 job.finished = time.monotonic()
                 job.done.set()
                 with self._condition:
                     self._running.discard(job)
+
+    @staticmethod
+    def _diagnostic(job, exc):
+        # Detached dictionaries only: no exception/traceback/frame ownership
+        # crosses to Tk, and no source lines, path arguments or locals are read.
+        frames=[];tb=exc.__traceback__;source=Path(__file__)
+        while tb is not None:
+            code=tb.tb_frame.f_code;path=Path(code.co_filename)
+            if path==source or path.parent==source.parent:
+                frames.append(dict(module=path.name,line=tb.tb_lineno,function=code.co_name))
+            tb=tb.tb_next
+        return dict(frames=frames[-6:],stage=job.stage,error=type(exc).__name__,
+                    location='UNC path' if str(job.arguments[0]).startswith('\\\\') else 'non-UNC path')
 
     def close(self):
         with self._condition:

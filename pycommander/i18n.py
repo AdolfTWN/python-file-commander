@@ -11,6 +11,10 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    'Improved: Control indicators share scanline coverage to reduce first-use rendering cost without changing their pixels.': ('改善：控制項圖示共用掃描線覆蓋資料，減少首次繪製成本，保留相同像素。','改善：控件图标复用扫描线覆盖数据，减少首次绘制成本，保留相同像素。','개선: 컨트롤 표시기의 스캔라인 데이터를 공유하여 픽셀을 유지하면서 최초 렌더링 비용을 줄입니다.'),
+    'Fixed: Snapped-window borders are preserved; normal work-area fitting is recorded as Info rather than a lost-window warning.': ('修正：保留貼齊視窗的邊框；一般工作區調整記為資訊，不再視為離屏警告。','修正：保留贴靠窗口的边框；一般工作区调整记为信息，不再视为离屏警告。','수정: 스냅 창 테두리를 유지하고 정상적인 작업 영역 맞춤은 경고 대신 정보로 기록합니다.'),
+    'Added: Folder read diagnostics retain safe worker stages and source frames without transferring traceback objects.': ('新增：資料夾讀取診斷保留安全的背景步驟與程式位置，不傳遞 traceback 物件。','新增：文件夹读取诊断保留安全的后台步骤与程序位置，不传递 traceback 对象。','추가: 폴더 읽기 진단에 traceback 객체 없이 안전한 작업 단계와 소스 위치를 보존합니다.'),
+    'Added: File operation photo summaries include bounded failure categories and OS/Shell codes without paths.': ('新增：檔案操作拍照摘要顯示有限筆數的失敗分類與 OS／Shell 代碼，不記錄路徑。','新增：文件操作拍照摘要显示有限条数的失败分类与 OS／Shell 代码，不记录路径。','추가: 파일 작업 촬영용 요약에 경로 없이 제한된 실패 분류와 OS/Shell 코드를 표시합니다.'),
     'Fixed: F3 Preview recovers offscreen positions and fits the current monitor after activation, display changes and scaling.': ('修正：F3 預覽在喚出、螢幕切換及縮放後，會找回離屏位置並符合目前螢幕範圍。','修正：F3 预览在唤出、屏幕切换及缩放后，会找回离屏位置并适配当前屏幕范围。','수정: F3 미리보기를 활성화하거나 화면 및 배율을 변경하면 현재 모니터 안으로 복구합니다.'),
     'Improved: Windows folder listings reuse enumeration metadata instead of reopening ordinary files for attributes and size.': ('改善：Windows 檔案清單重用目錄列舉資料，不再逐一重新開啟一般檔案查詢屬性與大小。','改善：Windows 文件列表复用目录枚举数据，不再逐一重新打开普通文件查询属性与大小。','개선: Windows 폴더 목록은 일반 파일을 다시 열지 않고 디렉터리 열거 메타데이터를 재사용합니다.'),
     'Added: Automatic window-placement diagnostics include a photo-ready geometry summary without document names.': ('新增：視窗位置自動診斷提供可拍照的位置摘要，不包含文件名稱。','新增：窗口位置自动诊断提供可拍照的位置摘要，不包含文档名称。','추가: 창 위치 자동 진단은 문서 이름 없이 촬영 가능한 위치 요약을 제공합니다.'),

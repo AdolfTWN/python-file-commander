@@ -89,6 +89,28 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    read=row.get('read')
+    if isinstance(read,dict):
+        lines.append('Folder read: '+str(read.get('stage','Unknown stage'))+' · '+str(read.get('location','unknown')))
+        if read.get('error'):lines.append('Worker error: '+str(read['error']))
+    if row.get('errno') is not None or row.get('winerror') is not None:
+        lines.append('OS codes: errno '+str(row.get('errno') if row.get('errno') is not None else '—')+
+                     ' · winerror '+str(row.get('winerror') if row.get('winerror') is not None else '—'))
+    failures=row.get('failures')
+    if isinstance(failures,list):
+        lines.append(str(row.get('operation','File operation'))+': '+str(row.get('completed',0))+
+                     ' completed · '+str(row.get('skipped',0))+' skipped · '+str(row.get('failed',0))+' failed')
+        for number,failure in enumerate(failures[:4],1):
+            reason=failure.get('reason','operation_error')
+            description={'not_found':'Path missing or unavailable','access_denied':'Access denied',
+                'network_recycle_unsupported':'Network location has no safe Recycle Bin',
+                'cancelled':'Windows Shell reported cancellation; verify item state',
+                'shell_error':'Windows Shell recycle failure','filesystem_error':'Filesystem failure',
+                'operation_error':'Unclassified operation failure'}.get(reason,'Unclassified operation failure')
+            codes=['%s=%s'%(k,('0x%08X'%(failure[k]&0xffffffff)) if k=='shell_code' else failure[k])
+                   for k in ('error','errno','winerror','shell_code','aborted') if k in failure]
+            lines.append(str(number)+'. '+description+(' · '+', '.join(codes) if codes else ''))
+        if row.get('failed',0)>4:lines.append('Additional failures: '+str(row['failed']-4))
     placement=row.get('window')
     if isinstance(placement,dict):
         lines.append('Window: '+str(placement.get('role','Window')))
@@ -101,7 +123,7 @@ def diagnostic_summary(row):
         root=frames[-1]
         label='Python stack: ' if row.get('event')=='process.native_crash' else 'Location: '
         lines.append(label+str(root.get('module','?'))+':'+str(root.get('line','?'))+' · '+str(root.get('function','?')))
-    if row.get('reason'):lines.append(str(row['reason']))
+    if row.get('reason') and not isinstance(failures,list):lines.append(str(row['reason']))
     if row.get('native_code'):lines[0]+=' · '+str(row['native_code'])
     runtime=row.get('runtime',{})
     if runtime:
@@ -297,6 +319,10 @@ class DiagnosticLog:
         if tkmodule is not None:runtime['tk']='Tk '+str(tkmodule.TkVersion)
         runtime.update(self.runtime)
         data = dict(error=type(exc).__name__, frames=frames, incident=incident,runtime=runtime)
+        worker=getattr(exc,'_pfc_worker_diagnostic',None)
+        if isinstance(worker,dict):
+            data['read']={k:worker[k] for k in ('stage','location','error') if k in worker}
+            if worker.get('frames'):data['frames']=worker['frames']
         # Allow only an exact known interpreter message, never arbitrary text
         # (which may contain paths, source lines or NDA document values).
         if isinstance(exc,TypeError) and exc.args == ("int() argument must be a string, a bytes-like object or a real number, not '_tkinter.Tcl_Obj'",):
@@ -304,6 +330,8 @@ class DiagnosticLog:
         if isinstance(exc,RuntimeError) and exc.args==('main thread is not in main loop',):
             data['reason']='Tk resource accessed outside the UI thread'
         if isinstance(exc, OSError): data.update(errno=exc.errno, winerror=getattr(exc,'winerror',None))
+        if isinstance(exc, FileNotFoundError):data['reason']='Path no longer exists or is unavailable.'
+        elif isinstance(exc, PermissionError):data['reason']='Access denied by the operating system.'
         if isinstance(exc, NameError) and getattr(exc,'name',None): data['name'] = exc.name
         if tkmodule is not None and isinstance(exc,tkmodule.TclError):
             missing=re.fullmatch(r'invalid command name "[0-9]+([A-Za-z_][A-Za-z_0-9]{0,60})"',str(exc))

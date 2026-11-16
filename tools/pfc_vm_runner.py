@@ -321,6 +321,17 @@ def windows_checks(guest, checks, ready_timeout, test_timeout, cleanup=None, evi
             for test in result.get('tests', []):
                 name = test['check']
                 (evidence_dir/(name+'.log')).write_bytes(guest.read(directory+'\\'+name+'.log'))
+            if result['status']=='passed' and 'control_indicator_check.py' in checks:
+                from PIL import Image
+                import io
+                data=guest.image_data(directory+'\\evidence-control-indicators.bmp')
+                Image.open(io.BytesIO(data)).save(evidence_dir/'control-indicators.png')
+            if result['status']=='passed' and 'diagnostic_causes_check.py' in checks:
+                from PIL import Image
+                import io
+                for name in ('directory','recycle'):
+                    data=guest.image_data(directory+'\\evidence-diagnostic-'+name+'.bmp')
+                    Image.open(io.BytesIO(data)).save(evidence_dir/('diagnostic-'+name+'.png'))
             if result['status']=='passed' and 'preview_visibility_check.py' in checks:
                 from PIL import Image
                 import io

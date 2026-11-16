@@ -29,6 +29,31 @@ class OperationFailure:
     source: Path
     target: Path | None
     message: str
+    diagnostic: dict = field(default_factory=dict)
+
+    def safe_diagnostic(self):
+        """Fixed categories/numeric codes only, never the path-bearing message."""
+        reasons={'not_found','access_denied','network_recycle_unsupported','cancelled',
+                 'shell_error','filesystem_error','operation_error'}
+        kinds={'FileNotFoundError','PermissionError','OSError','FileExistsError',
+               'NotADirectoryError','IsADirectoryError','TimeoutError','BlockingIOError'}
+        result=dict(reason=self.diagnostic.get('reason') if self.diagnostic.get('reason') in reasons else 'operation_error')
+        if self.diagnostic.get('error') in kinds:result['error']=self.diagnostic['error']
+        for key in ('errno','winerror','shell_code'):
+            if type(self.diagnostic.get(key)) is int:result[key]=self.diagnostic[key]
+        if type(self.diagnostic.get('aborted')) is bool:result['aborted']=self.diagnostic['aborted']
+        return result
+
+
+def _operation_failure(source, target, exc):
+    reason=('not_found' if isinstance(exc,FileNotFoundError) else
+            'access_denied' if isinstance(exc,PermissionError) else
+            'filesystem_error' if isinstance(exc,OSError) else 'operation_error')
+    detail=dict(reason=reason,error=type(exc).__name__)
+    for key in ('errno','winerror'):
+        value=getattr(exc,key,None)
+        if type(value) is int:detail[key]=value
+    return OperationFailure(source,target,str(exc),detail)
 
 
 @dataclass
@@ -152,7 +177,7 @@ def transfer_items(items: list[Path], destination: Path, move: bool = False,
                 _copy_or_move(source, target, move)
             result.completed.append(source)
         except (OSError, shutil.Error, ValueError) as exc:
-            result.failures.append(OperationFailure(source, target, str(exc)))
+            result.failures.append(_operation_failure(source, target, exc))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -230,7 +255,7 @@ def delete_items(items: list[Path], continue_on_error: bool = True,
                 _remove_existing(item)
             result.completed.append(item)
         except OSError as exc:
-            result.failures.append(OperationFailure(item, None, str(exc)))
+            result.failures.append(_operation_failure(item, None, exc))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -275,7 +300,7 @@ def recycle_items(items: list[Path], continue_on_error: bool = True,
                         shutil.move(str(target), str(item))
                     except (OSError, shutil.Error):
                         pass
-                result.failures.append(OperationFailure(item, None, str(exc)))
+                result.failures.append(_operation_failure(item, None, exc))
                 if not continue_on_error:
                     result.skipped.extend(items[index + 1:])
                     break
@@ -291,7 +316,8 @@ def recycle_items(items: list[Path], continue_on_error: bool = True,
             progress(0, 0, item.name)
         if str(item).startswith("\\\\") or (item.anchor and kernel32.GetDriveTypeW(str(item.anchor)) == 4):
             result.failures.append(OperationFailure(
-                item, None, "Network locations do not provide a safe Windows Recycle Bin. Use Shift+Del explicitly."))
+                item, None, "Network locations do not provide a safe Windows Recycle Bin. Use Shift+Del explicitly.",
+                dict(reason='network_recycle_unsupported')))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break
@@ -305,7 +331,9 @@ def recycle_items(items: list[Path], continue_on_error: bool = True,
                 progress(index + 1, len(items), item.name)
         else:
             message = "Recycle operation was cancelled." if operation.fAnyOperationsAborted else f"Windows error 0x{code:04X}"
-            result.failures.append(OperationFailure(item, None, message))
+            result.failures.append(OperationFailure(item, None, message,
+                dict(reason='cancelled' if operation.fAnyOperationsAborted else 'shell_error',
+                     shell_code=code,aborted=bool(operation.fAnyOperationsAborted))))
             if not continue_on_error:
                 result.skipped.extend(items[index + 1:])
                 break

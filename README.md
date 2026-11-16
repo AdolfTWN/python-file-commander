@@ -1,6 +1,14 @@
 # Python File Commander
 
-Current code: **v0.19.4** — F3 Preview now recovers saved/live offscreen positions,
+Current code: **v0.19.5** — control indicators use shared scanline coverage rather
+than per-sample pixel geometry, with unchanged reference PNGs. Scale diagnostics
+name the indicator size. Small native snap borders are preserved; reachable
+work-area fitting is informational, while unreachable-window recovery remains a
+warning. Folder failures keep detached worker stages/source frames and OS codes.
+File-operation photo summaries retain bounded typed reasons, Shell return codes
+and cancellation flags, without raw paths/messages or a permanent-delete fallback.
+
+Since **v0.19.4**, F3 Preview recovers saved/live offscreen positions,
 fits the current work area on activation and display/scale changes, and records
 automatic photo-ready placement diagnostics. The log viewer is fitted too.
 Windows folder scans reuse each fresh enumeration's attributes and ordinary-file

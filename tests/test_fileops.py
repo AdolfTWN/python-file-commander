@@ -10,6 +10,15 @@ from pycommander.fileops import compact_file_size, copy_items, delete_items, for
 
 
 class FileOpsTests(unittest.TestCase):
+    def test_missing_failure_keeps_typed_codes_but_safe_summary_omits_private_message(self):
+        failure=fileops._operation_failure(Path('/PRIVATE_SOURCE'),None,FileNotFoundError(2,'PRIVATE_MESSAGE'))
+        data=failure.safe_diagnostic()
+        self.assertEqual(data,dict(reason='not_found',error='FileNotFoundError',errno=2))
+        self.assertNotIn('PRIVATE',repr(data))
+        arbitrary=fileops.OperationFailure(Path('/PRIVATE'),None,'PRIVATE',
+            dict(reason='PRIVATE',error='PRIVATE',errno='PRIVATE',shell_code=True,aborted='PRIVATE'))
+        self.assertEqual(arbitrary.safe_diagnostic(),dict(reason='operation_error'))
+
     def test_compact_file_size_rounding_and_units(self):
         for size, expected in ((0, "0 B"), (1023, "1023 B"), (1024, "1 kB"),
                                (1535, "1 kB"), (1536, "2 kB"),

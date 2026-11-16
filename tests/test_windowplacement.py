@@ -7,6 +7,20 @@ from pycommander.windowplacement import WindowVisibilityGuard, visible_window_ta
 class WindowPlacementTests(unittest.TestCase):
     primary = (0, 0, 1920, 1040)
 
+    def test_reported_right_snap_border_is_not_moved_or_warned(self):
+        rect=(2549,0,5131,2075);areas=((0,0,5120,2064),)
+        self.assertIsNone(visible_window_target(rect,areas,12,fit=True))
+
+    def test_reachable_oversize_fit_is_info_not_lost_window_warning(self):
+        widget,backend=Mock(),Mock()
+        widget.state.return_value='normal';widget.winfo_ismapped.return_value=True
+        backend.snapshot.return_value=((10,10,2200,1500),(self.primary,),8)
+        guard=WindowVisibilityGuard(widget,backend,fit_to_monitor=True)
+        guard.recover()
+        kwargs=widget._root().debug_log.event.call_args.kwargs
+        self.assertEqual(kwargs['severity'],'INFO');self.assertTrue(kwargs['automatic'])
+        guard.close()
+
     def test_offscreen_recovery_records_geometry_automatically_and_bounds_repeats(self):
         widget,backend=Mock(),Mock()
         widget.state.return_value='normal';widget.winfo_ismapped.return_value=True
