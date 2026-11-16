@@ -126,12 +126,16 @@ with tempfile.TemporaryDirectory(prefix='pfc-preview-placement-') as raw:
                 yield child
                 yield from descendants(child)
         table=next(w for w in descendants(log) if isinstance(w,ttk.Treeview))
-        rows=list(reversed(pfc.diagnostic_incidents(app.debug_log.snapshot(automatic=True),app.debug_log.snapshot())))
-        index=next(i for i,r in enumerate(rows) if r['event']=='window.placement.recovery'
-                   and r.get('window',{}).get('role')=='F3 Preview')
-        table.selection_set(str(index));table.event_generate('<<TreeviewSelect>>');settle(app)
         text=next(w for w in descendants(log) if isinstance(w,tk.Text))
-        assert 'F3 Preview' in text.get('1.0','end-1c')
+        # Select the viewer's own frozen rows. Re-reading the live log and
+        # deriving an index races newly arriving background warnings.
+        found=False
+        for row in table.get_children():
+            if table.set(row,'event')!='window.placement.recovery':continue
+            table.selection_set(row);table.see(row);table.event_generate('<<TreeviewSelect>>');settle(app)
+            if 'F3 Preview' in text.get('1.0','end-1c'):
+                found=True;break
+        assert found,'No F3 placement summary in the actual viewer'
         capture(log,'diagnostics')
         assert not errors,errors
         print('PASS: F3 saved/live/reused offscreen recovery, document retained, laptop fitting at 200%, no oscillation, automatic photo diagnostics and close/reopen',flush=True)
