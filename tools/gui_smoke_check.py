@@ -62,7 +62,7 @@ def main() -> None:
             assert [app.tools_menu.entrycget(index, "label")
                     for index in range(app.tools_menu.index("end") + 1)
                     if app.tools_menu.type(index) != "separator"] == [
-                "Preview", "Compare", "Folder Space Analyzer", "PFC Settings…", "Command search…",
+                "Preview", "Compare", "Folder Space Analyzer", "Outlook hotkeys…", "PFC Settings…", "Command search…",
                 "Saved comparisons…", "Workspaces…", "Restore previous workspace"]
             assert "F8" in app.action_button_by_hotkey
             assert not app.config_data.has_option("hotkeys", "explorer_menu")
