@@ -1,6 +1,7 @@
 """Non-destructive smoke check for the generated portable GUI."""
 
 import tempfile
+import gc
 from pathlib import Path
 import sys
 import configparser
@@ -24,7 +25,7 @@ def assert_shell_drop_targets(app) -> None:
                    not pane.shell_drop_target._ole_registered for pane in app.all_panes())
 
 
-def main() -> None:
+def main_fixture() -> None:
     original = pfc.Commander._find_ini_path
     with tempfile.TemporaryDirectory() as raw:
         ini_path = Path(raw) / "pfc.ini"
@@ -788,9 +789,15 @@ def main() -> None:
             print("GUI smoke check passed", flush=True)
         finally:
             if app is not None:
-                app.destroy()
+                app.close_app()
             pfc.Commander._find_ini_path = original
 
+
+def main() -> None:
+    main_fixture()
+    # Do not carry hundreds of references to a dead root into a later
+    # interpreter while background workers can initiate cyclic collection.
+    gc.collect()
     localized = {
         "en": ("Files", "Go", "View", "Tools", "Help", "Name", "v0.11.x Changes", "• Added: Configurable"),
         "zh_TW": ("檔案", "前往", "檢視", "工具", "說明", "名稱", "v0.11.x 變更內容", "• 新增：可設定"),
@@ -819,7 +826,9 @@ def main() -> None:
                 missing_notes = app.version_series_notes("v9.9.x")[1]
                 assert (missing_notes == "No release notes available.") == (code == "en")
             finally:
-                app.destroy()
+                app.close_app()
+                app=None
+                gc.collect()
     pfc.Commander._find_ini_path = original
     print("Localized GUI smoke check passed", flush=True)
 
