@@ -144,6 +144,14 @@ class OutlookKeyTests(unittest.TestCase):
             service.start(self.settings);api.assert_not_called()
         self.assertEqual(service.state,'windows-only');service.stop()
 
+    def test_thread_start_failure_does_not_break_startup_or_shutdown(self):
+        service=OutlookKeyService()
+        with patch('pycommander.outlookkeys.os.name','nt'),patch.object(threading.Thread,'start',side_effect=RuntimeError('fixture')):
+            service.start(self.settings)
+        self.assertEqual(service.state,'hook-error')
+        self.assertFalse(service._thread.is_alive());service.stop()
+        self.assertEqual(service.state,'off')
+
     def test_dispatch_rechecks_focus_age_modifiers_and_stop(self):
         for changed,age,modified,stopped in [(True,0,False,False),(False,1,False,False),
                                             (False,0,True,False),(False,0,False,True),

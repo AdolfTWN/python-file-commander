@@ -220,8 +220,13 @@ class OutlookKeyService:
         if not any(row['enabled'] for row in settings['bindings']):self.state='no-mappings';return
         self._router=OutlookKeyRouter(settings);self._queue=queue.Queue(maxsize=8)
         self._stop=threading.Event();self.error_code=0;self.state='starting'
-        self._thread=threading.Thread(target=self._run,name='PFC-Outlook-hook',daemon=True)
-        self._thread.start()
+        self._thread=None
+        try:
+            self._thread=threading.Thread(target=self._run,name='PFC-Outlook-hook',daemon=True)
+            self._thread.start()
+        except (RuntimeError,OSError) as exc:
+            self._stop.set();self.state='hook-error'
+            self.error_code=int(getattr(exc,'winerror',None) or getattr(exc,'errno',0) or 0)
 
     def stop(self):
         with self._gate:
@@ -229,7 +234,7 @@ class OutlookKeyService:
             if self._router:self._router.accepting=False
         if self._api and self._thread_id:self._api.user.PostThreadMessageW(self._thread_id,0x12,0,0)
         for thread in (self._thread,self._worker):
-            if thread and thread is not threading.current_thread():thread.join(timeout=.75)
+            if thread and thread.ident is not None and thread is not threading.current_thread():thread.join(timeout=.75)
         self.state='stopping' if any(t and t.is_alive() for t in (self._thread,self._worker)) else 'off'
 
     def _callback(self,code,message,pointer):
