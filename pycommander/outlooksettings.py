@@ -35,7 +35,7 @@ class OutlookHotkeyDialog(tk.Toplevel):
         self.enable_control.pack(anchor='w')
         self.state_label=ttk.Label(frame,textvariable=self.status,wraplength=640);self.state_label.pack(anchor='w',pady=(4,8))
         self.notes=[self.state_label]
-        for text in ('Only in desktop Outlook. PFC must stay running; minimizing is OK.',):
+        for text in ('Desktop Outlook only · keep PFC running',):
             label=ttk.Label(frame,text=tr(text),wraplength=640);label.pack(fill='x',pady=(0,5));self.notes.append(label)
         # Reserve actions before allocating the scrollable mapping viewport.
         bottom=ttk.Frame(frame);bottom.pack(side='bottom',fill='x')
@@ -53,7 +53,7 @@ class OutlookHotkeyDialog(tk.Toplevel):
         self.add_button=ttk.Button(toolbar,text=tr('Add mapping'),command=self.add_row);self.add_button.pack(side='left')
         ttk.Button(toolbar,text=tr('Restore defaults'),command=self.restore_defaults).pack(side='left',padx=6)
         ttk.Button(toolbar,text=tr('Details…'),command=self.details).pack(side='right')
-        label=ttk.Label(bottom,text=tr('Configure Ctrl+Shift+1–9 in Outlook first. Disable other remappers for these keys.'),wraplength=640)
+        label=ttk.Label(bottom,text=tr('Set Outlook shortcuts first. Avoid duplicate remappers.'),wraplength=640)
         label.pack(fill='x',pady=(8,4));self.notes.append(label)
         footer=ttk.Frame(bottom);footer.pack(fill='x',pady=(6,0))
         self.draft_label=ttk.Label(footer,textvariable=self.draft_status);self.draft_label.pack(side='left')
@@ -80,6 +80,7 @@ class OutlookHotkeyDialog(tk.Toplevel):
     def details(self):
         messagebox.showinfo(tr('Outlook hotkeys'),tr(
             'Release a key to run its Quick Step once. Modified keys keep their normal behavior.')+'\n\n'+tr(
+            'Configure Ctrl+Shift+1–9 Quick Steps in Outlook first. Disable other remappers for these keys. Minimizing PFC is OK.')+'\n\n'+tr(
             '` is the physical key below Esc (the same key as ~ on US keyboards).')+'\n\n'+tr(
             'Same privilege level required. Browser Outlook is not supported. No mail, window titles or typed text are recorded.')+'\n\n'+tr(
             'Closing PFC stops the mappings. Outlook decides what each Quick Step does; mappings do not create or change Quick Steps.'),parent=self)

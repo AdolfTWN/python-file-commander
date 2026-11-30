@@ -73,7 +73,8 @@ References: [low-level keyboard hook](https://learn.microsoft.com/en-us/windows/
 `test_outlookkeys.py` covers defaults, persisted configuration, matching,
 press/release/repeat, focus changes, modifiers, synthetic input and cancellation.
 `outlook_hotkeys_check.py` exercises the real PFC editor, draft/cancel/apply,
-write failure, duplicate detection, nested modal return, 125/150/200% layout and
+write failure, duplicate detection, nested modal return, 125/150/200% layout,
+a narrow 560×520 Traditional Chinese/dark 200% window, and
 root cleanup in source and portable forms.
 
 On Windows that check installs real hooks and uses real SendInput against

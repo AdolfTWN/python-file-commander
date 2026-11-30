@@ -329,8 +329,9 @@ def windows_checks(guest, checks, ready_timeout, test_timeout, cleanup=None, evi
             if result['status']=='passed' and 'outlook_hotkeys_check.py' in checks:
                 from PIL import Image
                 import io
-                data=guest.image_data(directory+'\\evidence-outlook-hotkeys.bmp')
-                Image.open(io.BytesIO(data)).save(evidence_dir/'outlook-hotkeys.png')
+                for name in ('outlook-hotkeys','outlook-hotkeys-narrow'):
+                    data=guest.image_data(directory+'\\evidence-'+name+'.bmp')
+                    Image.open(io.BytesIO(data)).save(evidence_dir/(name+'.png'))
             if result['status']=='passed' and 'diagnostic_causes_check.py' in checks:
                 from PIL import Image
                 import io

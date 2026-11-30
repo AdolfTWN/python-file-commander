@@ -43,7 +43,7 @@ def native_checks(app):
     ttk.Label(other,text='Original keys must pass through here').pack(padx=30,pady=30)
     events=[]
     for window in (target,other):
-        window.bind('<KeyPress>',lambda e,w=window:events.append((w,e.keysym,e.state)) or 'break')
+        window.bind('<KeyPress>',lambda e,w=window:events.append((w,e.keysym,e.state,e.keycode)) or 'break')
     api=keys.WinOutlookAPI()
     api.user.GetAncestor.argtypes=[api.w.HWND,api.w.UINT];api.user.GetAncestor.restype=api.w.HWND
     api.user.SetForegroundWindow.argtypes=[api.w.HWND];api.user.SetForegroundWindow.restype=api.w.BOOL
@@ -71,6 +71,8 @@ def native_checks(app):
             return super()._callback(code,message,pointer)
     def inject(vk,down,marked=True):
         entry=api.Input();entry.type=1;entry.ki.wVk=vk;entry.ki.dwFlags=0 if down else 2
+        if vk==0xc0:
+            entry.ki.wVk=0;entry.ki.wScan=0x29;entry.ki.dwFlags|=8
         entry.ki.dwExtraInfo=tag if marked else 0
         assert api.user.SendInput(1,ctypes.byref(entry),ctypes.sizeof(entry))==1
         pump(app,.05)
@@ -85,10 +87,14 @@ def native_checks(app):
         inject(0x70,True);assert not events,'Original trigger leaked on key-down'
         for _ in range(4):inject(0x70,True)
         inject(0x70,False);pump(app,.2)
-        hits=[event for event in events if event[1] in ('5','percent') and event[2]&5==5]
+        hits=[event for event in events if event[3]==ord('5') and event[2]&5==5]
         assert len(hits)==1,events
         assert not any(event[1]=='F1' for event in events)
         assert not api.modifiers_down(),'Synthetic modifiers were left down'
+        for trigger,digit in ((0x71,'6'),(0x72,'3'),(0xc0,'9')):
+            events.clear();inject(trigger,True);inject(trigger,False);pump(app,.1)
+            assert len([event for event in events if event[3]==ord(digit) and event[2]&5==5])==1,events
+            assert not api.modifiers_down()
         focus(other);events.clear();inject(0x71,True);inject(0x71,False)
         assert any(event[0] is other and event[1]=='F2' for event in events),events
         focus(target);events.clear();inject(0x73,True);inject(0x73,False)
@@ -153,6 +159,18 @@ with tempfile.TemporaryDirectory(prefix='pfc-outlook-keys-') as raw:
                     ImageGrab.grab(bbox=(dialog.winfo_rootx(),dialog.winfo_rooty(),
                         dialog.winfo_rootx()+dialog.winfo_width(),dialog.winfo_rooty()+dialog.winfo_height())).save(os.environ['PFC_OUTLOOK_SCREENSHOT'])
             dialog.close()
+        # Reproduce the owner's dense, large-font laptop usage in a narrow
+        # window. Keep actions and a usable mapping viewport, not smaller text.
+        original_language=pfc.get_language();original_scheme=app.color_scheme_var.get()
+        pfc.set_language('zh_TW');app.color_scheme_var.set('dark');app.apply_color_scheme(save=False)
+        app.show_outlook_hotkeys();dialog=app.outlook_hotkey_window;dialog.geometry('560x520');pump(app,.3)
+        assert dialog.canvas.winfo_height()>=80,('Narrow 200% mapping viewport collapsed',dialog.canvas.winfo_height())
+        assert dialog.ok_button.winfo_rooty()+dialog.ok_button.winfo_height()<=dialog.winfo_rooty()+dialog.winfo_height()
+        if os.name=='nt':
+            from folder_native_test_support import capture_window
+            capture_window(dialog,Path(__file__).parent/'evidence-outlook-hotkeys-narrow.bmp')
+        dialog.close();pfc.set_language(original_language)
+        app.color_scheme_var.set(original_scheme);app.apply_color_scheme(save=False)
         if os.name=='nt':native_checks(app)
         assert not errors,errors
         assert keys.read_outlook_settings(app.config_data)==keys.default_outlook_settings()
