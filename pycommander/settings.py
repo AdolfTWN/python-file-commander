@@ -549,6 +549,10 @@ class SettingsDialog(tk.Toplevel):
             if key=='recycle_bin':self.danger_note=self._label(self.page,'')
             if key=='time_style':self.date_example=self._label(self.page,'')
         if category=='navigation':self._prefix_rows()
+        if category=='general':
+            ttk.Separator(self.page).pack(fill='x',pady=8)
+            ttk.Button(self.page,text=tr('Outlook hotkeys')+'…',style='Prefs.TButton',
+                       command=lambda:self.app.show_outlook_hotkeys(parent=self)).pack(anchor='w',pady=4)
         for label in self.wrap_labels:
             label.configure(wraplength=max(140,self.canvas.winfo_width()-36))
         self._changed()

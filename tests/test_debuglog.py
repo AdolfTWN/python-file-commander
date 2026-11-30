@@ -15,6 +15,14 @@ from pycommander.debuglog import DiagnosticLog, diagnostic_records, diagnostic_i
 
 
 class DebugLogTests(unittest.TestCase):
+    def test_outlook_failures_have_short_photo_ready_causes(self):
+        text=diagnostic_summary({'event':'outlook.hotkeys.unavailable','reason':'send-error','winerror':5})
+        self.assertIn('Outlook hotkeys: send-error',text)
+        self.assertIn('Tools > Outlook hotkeys',text)
+        self.assertIn('winerror 5',text)
+        text=diagnostic_summary({'event':'outlook.hotkeys.settings.failed','errno':13})
+        self.assertIn('previous mappings remain unchanged',text)
+
     def test_safe_worker_provenance_and_operation_codes_fit_photo_summary(self):
         with tempfile.TemporaryDirectory() as raw:
             log=DiagnosticLog('test',raw,automatic=True)

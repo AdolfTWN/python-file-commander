@@ -1,6 +1,12 @@
 # Python File Commander
 
-Current code: **v0.19.5** — control indicators use shared scanline coverage rather
+Current code: **v0.19.6** — optional Windows Outlook hotkeys map bare F1/F2/F3
+and the physical key below Esc to Quick Step shortcuts only in a foreground
+desktop Outlook window. Configure them in **Tools > Outlook hotkeys** (off by
+default). F4 is included but disabled by default. PFC must remain running;
+minimizing is fine. See [scope, safety and verification](docs/outlook-hotkeys.md).
+
+Since **v0.19.5**, control indicators use shared scanline coverage rather
 than per-sample pixel geometry, with unchanged reference PNGs. Scale diagnostics
 name the indicator size. Small native snap borders are preserved; reachable
 work-area fitting is informational, while unreachable-window recovery remains a

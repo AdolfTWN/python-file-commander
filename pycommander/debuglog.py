@@ -89,6 +89,11 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    if row.get('event')=='outlook.hotkeys.unavailable':
+        lines.append('Outlook hotkeys: '+str(row.get('reason','unknown')))
+        lines.append('Mappings are paused or unavailable. Review Tools > Outlook hotkeys.')
+    if row.get('event')=='outlook.hotkeys.settings.failed':
+        lines.append('Outlook hotkey settings were not saved; previous mappings remain unchanged.')
     read=row.get('read')
     if isinstance(read,dict):
         lines.append('Folder read: '+str(read.get('stage','Unknown stage'))+' · '+str(read.get('location','unknown')))

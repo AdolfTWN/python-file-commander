@@ -21,6 +21,36 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    'Added: Optional foreground-only Outlook Quick Step key mappings, with editable shortcuts and release-once triggers.': ('新增：可選用的 Outlook 前景快速步驟按鍵映射，支援編輯快捷鍵並於放開時觸發一次。','新增：可选用的 Outlook 前台快速步骤按键映射，支持编辑快捷键并于松开时触发一次。','추가: Outlook 활성 창의 빠른 단계 키 매핑, 편집 가능한 단축키와 키 해제 시 한 번 실행.'),
+    'Added: Outlook hotkey settings, safe pass-through outside Outlook, pause-on-error diagnostics and automatic cleanup.': ('新增：Outlook 快捷鍵設定、其他視窗保留原按鍵、錯誤暫停診斷及自動清理。','新增：Outlook 快捷键设置、其他窗口保留原按键、错误暂停诊断及自动清理。','추가: Outlook 단축키 설정, 다른 창의 원래 키 유지, 오류 시 일시 중지 진단 및 자동 정리.'),
+    'Outlook hotkeys': ('Outlook 快捷鍵','Outlook 快捷键','Outlook 단축키'),
+    'Enable Outlook hotkeys': ('啟用 Outlook 快捷鍵','启用 Outlook 快捷键','Outlook 단축키 사용'),
+    'On · Outlook foreground only': ('已啟用 · 僅 Outlook 前景視窗','已启用 · 仅 Outlook 前台窗口','켜짐 · Outlook 활성 창만'),
+    'Only in desktop Outlook. PFC must stay running; minimizing is OK.': ('僅桌面版 Outlook 生效。PFC 必須保持執行，可最小化。','仅桌面版 Outlook 生效。PFC 必须保持运行，可最小化。','데스크톱 Outlook 전용. PFC를 실행 상태로 유지하세요. 최소화 가능.'),
+    'Configure Ctrl+Shift+1–9 in Outlook first. Disable other remappers for these keys.': ('先在 Outlook 設定 Ctrl+Shift+1～9，並停用其他軟體對這些按鍵的映射。','先在 Outlook 设置 Ctrl+Shift+1～9，并停用其他软件对这些按键的映射。','먼저 Outlook에서 Ctrl+Shift+1–9를 설정하고 다른 키 매핑을 끄세요.'),
+    'Release a key to run its Quick Step once. Modified keys keep their normal behavior.': ('放開按鍵時執行一次快速步驟。搭配 Shift、Ctrl、Alt 或 Win 時保留原按鍵功能。','松开按键时执行一次快速步骤。搭配 Shift、Ctrl、Alt 或 Win 时保留原按键功能。','키를 놓으면 빠른 단계를 한 번 실행합니다. 보조 키 조합은 그대로 유지합니다.'),
+    '` is the physical key below Esc (the same key as ~ on US keyboards).': ('` 代表 Esc 下方的實體鍵（美式鍵盤與 ~ 共用）。','` 代表 Esc 下方的实体键（美式键盘与 ~ 共用）。','`는 Esc 아래의 물리 키입니다(미국식 키보드의 ~ 키).'),
+    'Same privilege level required. Browser Outlook is not supported. No mail, window titles or typed text are recorded.': ('PFC 與 Outlook 須使用相同權限層級。不支援網頁版 Outlook；不記錄郵件、視窗標題或輸入文字。','PFC 与 Outlook 须使用相同权限级别。不支持网页版 Outlook；不记录邮件、窗口标题或输入文字。','같은 권한 수준이 필요합니다. 웹 Outlook은 지원하지 않으며 메일, 창 제목, 입력 문자를 기록하지 않습니다.'),
+    'Closing PFC stops the mappings. Outlook decides what each Quick Step does; mappings do not create or change Quick Steps.': ('關閉 PFC 就停止映射。快速步驟的動作由 Outlook 決定；此功能不會建立或修改快速步驟。','关闭 PFC 就停止映射。快速步骤的动作由 Outlook 决定；此功能不会创建或修改快速步骤。','PFC를 닫으면 매핑이 중지됩니다. 빠른 단계는 Outlook에서 설정하며 이 기능은 이를 변경하지 않습니다.'),
+    'Add mapping': ('新增映射','新增映射','매핑 추가'),
+    'Restore defaults': ('還原預設','还原默认','기본값 복원'),
+    'Trigger': ('觸發鍵','触发键','트리거'),
+    'Outlook shortcut': ('Outlook 快捷鍵','Outlook 快捷键','Outlook 단축키'),
+    'On': ('啟用','启用','켜짐'),
+    'Off': ('已停用','已停用','꺼짐'),
+    'Starting…': ('啟動中…','启动中…','시작 중…'),
+    'Stopping…': ('停止中…','停止中…','중지 중…'),
+    'Windows only': ('僅限 Windows','仅限 Windows','Windows 전용'),
+    'No enabled mappings': ('沒有啟用的映射','没有启用的映射','활성 매핑 없음'),
+    'Already active in another PFC instance': ('另一個 PFC 已啟用此功能','另一个 PFC 已启用此功能','다른 PFC에서 이미 활성화됨'),
+    'Unavailable · keyboard hook failed': ('無法使用 · 鍵盤攔截失敗','无法使用 · 键盘拦截失败','사용 불가 · 키보드 후크 실패'),
+    'Paused · shortcut input failed': ('已暫停 · 快捷鍵送出失敗','已暂停 · 快捷键发送失败','일시 중지 · 단축키 입력 실패'),
+    'Paused · input queue full': ('已暫停 · 輸入佇列已滿','已暂停 · 输入队列已满','일시 중지 · 입력 대기열 가득 참'),
+    'Off · invalid saved mappings': ('已停用 · 儲存的映射無效','已停用 · 保存的映射无效','꺼짐 · 저장된 매핑 오류'),
+    'Each trigger key must be unique': ('每個觸發鍵只能設定一次','每个触发键只能设置一次','트리거 키는 중복될 수 없습니다'),
+    'Choose F1–F12 or the key below Esc': ('請選 F1～F12 或 Esc 下方的按鍵','请选择 F1～F12 或 Esc 下方的按键','F1–F12 또는 Esc 아래 키를 선택하세요'),
+    'Choose a Ctrl+Shift+1–9 shortcut': ('請選 Ctrl+Shift+1～9','请选择 Ctrl+Shift+1～9','Ctrl+Shift+1–9를 선택하세요'),
+    'Settings could not be saved.': ('無法儲存設定。','无法保存设置。','설정을 저장할 수 없습니다.'),
     'Improved: Control indicators share scanline coverage to reduce first-use rendering cost without changing their pixels.': ('改善：控制項圖示共用掃描線覆蓋資料，減少首次繪製成本，保留相同像素。','改善：控件图标复用扫描线覆盖数据，减少首次绘制成本，保留相同像素。','개선: 컨트롤 표시기의 스캔라인 데이터를 공유하여 픽셀을 유지하면서 최초 렌더링 비용을 줄입니다.'),
     'Fixed: Snapped-window borders are preserved; normal work-area fitting is recorded as Info rather than a lost-window warning.': ('修正：保留貼齊視窗的邊框；一般工作區調整記為資訊，不再視為離屏警告。','修正：保留贴靠窗口的边框；一般工作区调整记为信息，不再视为离屏警告。','수정: 스냅 창 테두리를 유지하고 정상적인 작업 영역 맞춤은 경고 대신 정보로 기록합니다.'),
     'Added: Folder read diagnostics retain safe worker stages and source frames without transferring traceback objects.': ('新增：資料夾讀取診斷保留安全的背景步驟與程式位置，不傳遞 traceback 物件。','新增：文件夹读取诊断保留安全的后台步骤与程序位置，不传递 traceback 对象。','추가: 폴더 읽기 진단에 traceback 객체 없이 안전한 작업 단계와 소스 위치를 보존합니다.'),
@@ -8029,6 +8059,11 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    if row.get('event')=='outlook.hotkeys.unavailable':
+        lines.append('Outlook hotkeys: '+str(row.get('reason','unknown')))
+        lines.append('Mappings are paused or unavailable. Review Tools > Outlook hotkeys.')
+    if row.get('event')=='outlook.hotkeys.settings.failed':
+        lines.append('Outlook hotkey settings were not saved; previous mappings remain unchanged.')
     read=row.get('read')
     if isinstance(read,dict):
         lines.append('Folder read: '+str(read.get('stage','Unknown stage'))+' · '+str(read.get('location','unknown')))
@@ -9637,6 +9672,491 @@ class SettingsSamplePreview(ttk.Frame):
         self._text(12,7*line,tr('File names are unchanged; startup is Windows only.'),width-24,color=p['muted'])
 
 
+# Source: pycommander/outlookkeys.py
+"""Opt-in, foreground-only Outlook Quick Step keys. No text/title recording.
+
+The low-level hook lives on its own message thread. A bounded worker sends
+complete chords only after release, after rechecking the exact foreground.
+This module never imports Tk or starts a hook merely by being imported.
+"""
+
+
+import ctypes
+import json
+import ntpath
+import os
+import queue
+import threading
+import time
+from dataclasses import dataclass
+
+
+OUTLOOK_TRIGGER_KEYS = {**{f'F{i}': 0x6f+i for i in range(1,13)}, '`': 0xc0}
+OUTLOOK_TARGET_KEYS = tuple(f'Ctrl+Shift+{i}' for i in range(1,10))
+OUTLOOK_MODIFIERS = (0x10,0x11,0x12,0x5b,0x5c,0xa0,0xa1,0xa2,0xa3,0xa4,0xa5)
+
+
+def outlook_trigger_vk(vk,scan,flags):
+    # Match the physical key below Esc, independent of its layout character.
+    if scan==0x29 and not flags&1:return 0xc0
+    return 0 if vk==0xc0 else vk
+
+
+def default_outlook_settings():
+    return {'enabled':False, 'bindings':[
+        {'key':key,'target':f'Ctrl+Shift+{digit}','enabled':enabled}
+        for key,digit,enabled in (('F1',5,True),('F2',6,True),('F3',3,True),
+                                  ('F4',4,False),('`',9,True))]}
+
+
+def validate_outlook_settings(value):
+    if not isinstance(value,dict) or type(value.get('enabled')) is not bool:
+        raise ValueError('Invalid Outlook hotkey settings')
+    rows=value.get('bindings')
+    if not isinstance(rows,list) or not 1<=len(rows)<=12:
+        raise ValueError('Use 1–12 Outlook hotkey mappings')
+    seen=set();clean=[]
+    for row in rows:
+        if not isinstance(row,dict):raise ValueError('Invalid Outlook hotkey mapping')
+        key,target,enabled=row.get('key'),row.get('target'),row.get('enabled')
+        if not isinstance(key,str) or key not in OUTLOOK_TRIGGER_KEYS:
+            raise ValueError('Choose F1–F12 or the key below Esc')
+        if key in seen:raise ValueError('Each trigger key must be unique')
+        if not isinstance(target,str) or target not in OUTLOOK_TARGET_KEYS or type(enabled) is not bool:
+            raise ValueError('Choose a Ctrl+Shift+1–9 shortcut')
+        seen.add(key);clean.append({'key':key,'target':target,'enabled':enabled})
+    return {'enabled':value['enabled'],'bindings':clean}
+
+
+def read_outlook_settings(config):
+    if not config.has_section('outlook_hotkeys'):return default_outlook_settings()
+    defaults=default_outlook_settings()
+    return validate_outlook_settings({'enabled':config.getboolean('outlook_hotkeys','enabled',fallback=False),
+        'bindings':json.loads(config.get('outlook_hotkeys','bindings',fallback=json.dumps(defaults['bindings'])))})
+
+
+def write_outlook_settings(config,value):
+    clean=validate_outlook_settings(value)
+    if not config.has_section('outlook_hotkeys'):config.add_section('outlook_hotkeys')
+    config.set('outlook_hotkeys','enabled',str(clean['enabled']).lower())
+    config.set('outlook_hotkeys','bindings',json.dumps(clean['bindings'],ensure_ascii=True))
+
+
+@dataclass(frozen=True)
+class OutlookForeground:
+    hwnd:int
+    pid:int
+    executable:str
+    window_class:str
+    epoch:int=0
+
+    def allowed(self):
+        return bool(self.hwnd and self.pid and (
+            (self.executable.casefold()=='outlook.exe' and self.window_class.casefold()=='rctrl_renwnd32') or
+            (self.executable.casefold()=='olk.exe' and self.window_class.casefold()=='outlook host')))
+
+
+class OutlookKeyRouter:
+    """Deterministic press/release state; retains only currently held triggers."""
+    def __init__(self,settings):
+        settings=validate_outlook_settings(settings)
+        self.mapping={OUTLOOK_TRIGGER_KEYS[r['key']]:r['target'] for r in settings['bindings']
+                      if settings['enabled'] and r['enabled']}
+        self.pressed=set();self.captured={};self.accepting=True
+
+    def cancel(self):
+        self.accepting=False
+
+    def event(self,vk,down,foreground=None,modifiers=False,injected=False):
+        if injected:return False,None
+        interrupted=bool(down and self.captured and vk not in self.captured)
+        if interrupted:
+            for key in self.captured:self.captured[key]=None
+        if vk in self.captured:
+            if down:return True,None  # Repeat never runs another Quick Step.
+            pending=self.captured.pop(vk);self.pressed.discard(vk)
+            action=pending if (self.accepting and pending and pending[0]==foreground and not modifiers
+                               and foreground and foreground.allowed()) else None
+            return True,action
+        if vk not in OUTLOOK_TRIGGER_KEYS.values():return False,None
+        was_down=vk in self.pressed
+        if down:self.pressed.add(vk)
+        else:self.pressed.discard(vk)
+        if (not down or was_down or not self.accepting or modifiers or vk not in self.mapping
+                or foreground is None or not foreground.allowed()):return False,None
+        self.captured[vk]=None if interrupted else (foreground,self.mapping[vk])
+        return True,None
+
+
+class WinOutlookAPI:
+    """Pointer-width-correct Windows API surface; no process injection or DLLs."""
+    def __init__(self):
+        from ctypes import wintypes as w
+        self.w=w;self.user=ctypes.WinDLL('user32',use_last_error=True)
+        self.kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+        self.proc_type=ctypes.WINFUNCTYPE(ctypes.c_ssize_t,ctypes.c_int,w.WPARAM,w.LPARAM)
+        self.focus_type=ctypes.WINFUNCTYPE(None,w.HANDLE,w.DWORD,w.HWND,w.LONG,w.LONG,w.DWORD,w.DWORD)
+        self.epoch=0
+        class HookData(ctypes.Structure):
+            _fields_=[('vkCode',w.DWORD),('scanCode',w.DWORD),('flags',w.DWORD),
+                      ('time',w.DWORD),('dwExtraInfo',ctypes.c_size_t)]
+        class KeyboardInput(ctypes.Structure):
+            _fields_=[('wVk',w.WORD),('wScan',w.WORD),('dwFlags',w.DWORD),
+                      ('time',w.DWORD),('dwExtraInfo',ctypes.c_size_t)]
+        class MouseInput(ctypes.Structure):
+            _fields_=[('dx',w.LONG),('dy',w.LONG),('mouseData',w.DWORD),('dwFlags',w.DWORD),
+                      ('time',w.DWORD),('dwExtraInfo',ctypes.c_size_t)]
+        class InputUnion(ctypes.Union):
+            _fields_=[('ki',KeyboardInput),('mi',MouseInput)]
+        class Input(ctypes.Structure):
+            _anonymous_=('u',)
+            _fields_=[('type',w.DWORD),('u',InputUnion)]
+        self.HookData,self.Input=HookData,Input
+        signatures=(
+            (self.user,'GetForegroundWindow',[],w.HWND),
+            (self.user,'GetWindowThreadProcessId',[w.HWND,ctypes.POINTER(w.DWORD)],w.DWORD),
+            (self.user,'GetClassNameW',[w.HWND,w.LPWSTR,ctypes.c_int],ctypes.c_int),
+            (self.user,'GetAsyncKeyState',[ctypes.c_int],w.SHORT),
+            (self.kernel,'OpenProcess',[w.DWORD,w.BOOL,w.DWORD],w.HANDLE),
+            (self.kernel,'QueryFullProcessImageNameW',[w.HANDLE,w.DWORD,w.LPWSTR,ctypes.POINTER(w.DWORD)],w.BOOL),
+            (self.kernel,'CloseHandle',[w.HANDLE],w.BOOL),
+            (self.kernel,'CreateMutexW',[w.LPVOID,w.BOOL,w.LPCWSTR],w.HANDLE),
+            (self.kernel,'WaitForSingleObject',[w.HANDLE,w.DWORD],w.DWORD),
+            (self.kernel,'ReleaseMutex',[w.HANDLE],w.BOOL),
+            (self.kernel,'GetCurrentThreadId',[],w.DWORD),
+            (self.kernel,'GetModuleHandleW',[w.LPCWSTR],w.HMODULE),
+            (self.user,'SetWindowsHookExW',[ctypes.c_int,self.proc_type,w.HINSTANCE,w.DWORD],w.HANDLE),
+            (self.user,'UnhookWindowsHookEx',[w.HANDLE],w.BOOL),
+            (self.user,'CallNextHookEx',[w.HANDLE,ctypes.c_int,w.WPARAM,w.LPARAM],ctypes.c_ssize_t),
+            (self.user,'GetMessageW',[ctypes.POINTER(w.MSG),w.HWND,w.UINT,w.UINT],w.BOOL),
+            (self.user,'TranslateMessage',[ctypes.POINTER(w.MSG)],w.BOOL),
+            (self.user,'DispatchMessageW',[ctypes.POINTER(w.MSG)],ctypes.c_ssize_t),
+            (self.user,'PeekMessageW',[ctypes.POINTER(w.MSG),w.HWND,w.UINT,w.UINT,w.UINT],w.BOOL),
+            (self.user,'PostThreadMessageW',[w.DWORD,w.UINT,w.WPARAM,w.LPARAM],w.BOOL),
+            (self.user,'SetWinEventHook',[w.DWORD,w.DWORD,w.HMODULE,self.focus_type,w.DWORD,w.DWORD,w.DWORD],w.HANDLE),
+            (self.user,'UnhookWinEvent',[w.HANDLE],w.BOOL),
+            (self.user,'SendInput',[w.UINT,ctypes.POINTER(Input),ctypes.c_int],w.UINT))
+        for lib,name,args,result in signatures:
+            function=getattr(lib,name);function.argtypes=args;function.restype=result
+
+    def foreground(self):
+        epoch=self.epoch
+        hwnd=self.user.GetForegroundWindow()
+        if not hwnd:return None
+        pid=self.w.DWORD();self.user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+        name=ctypes.create_unicode_buffer(256)
+        if not self.user.GetClassNameW(hwnd,name,len(name)):return None
+        # Never inspect captions, mail, clipboard, or command lines.
+        if name.value.casefold() not in ('rctrl_renwnd32','outlook host'):return None
+        handle=self.kernel.OpenProcess(0x1000,False,pid.value)
+        if not handle:return None
+        try:
+            path=ctypes.create_unicode_buffer(32768);length=self.w.DWORD(len(path))
+            if not self.kernel.QueryFullProcessImageNameW(handle,0,path,ctypes.byref(length)):return None
+            result=OutlookForeground(int(hwnd),pid.value,ntpath.basename(path.value),name.value,epoch)
+            return result if self.user.GetForegroundWindow()==hwnd and self.epoch==epoch else None
+        finally:self.kernel.CloseHandle(handle)
+
+    def modifiers_down(self):
+        return any(self.user.GetAsyncKeyState(key)&0x8000 for key in OUTLOOK_MODIFIERS)
+
+    def chord(self,target):
+        keys=(0x11,0x10,ord(target[-1]));events=(self.Input*6)()
+        for event,(key,up) in zip(events,[(k,False) for k in keys]+[(k,True) for k in reversed(keys)]):
+            event.type=1;event.ki.wVk=key;event.ki.dwFlags=2 if up else 0
+            event.ki.dwExtraInfo=0x5046434f
+        sent=self.user.SendInput(6,events,ctypes.sizeof(self.Input))
+        if sent!=6:
+            # Do not replay an ambiguous chord. Release only our possibly
+            # inserted keys; never synthesize the swallowed F-key as fallback.
+            if sent:
+                releases=(self.Input*3)()
+                for event,key in zip(releases,reversed(keys)):
+                    event.type=1;event.ki.wVk=key;event.ki.dwFlags=2;event.ki.dwExtraInfo=0x5046434f
+                self.user.SendInput(3,releases,ctypes.sizeof(self.Input))
+            raise OSError(ctypes.get_last_error(),'Outlook shortcut input was not fully delivered')
+
+
+class OutlookKeyService:
+    """Owned by one PFC root, with no Tk objects crossing thread boundaries."""
+    def __init__(self):
+        self.state='off';self.error_code=0;self._stop=threading.Event()
+        self._thread=None;self._worker=None;self._thread_id=0;self._api=None
+        self._queue=queue.Queue(maxsize=8);self._router=None
+        self._gate=threading.RLock()
+
+    def start(self,settings):
+        settings=validate_outlook_settings(settings)
+        self.stop()
+        if any(t and t.is_alive() for t in (self._thread,self._worker)):
+            self.state='stopping';return
+        if not settings['enabled']:self.state='off';return
+        if os.name!='nt':self.state='windows-only';return
+        if not any(row['enabled'] for row in settings['bindings']):self.state='no-mappings';return
+        self._router=OutlookKeyRouter(settings);self._queue=queue.Queue(maxsize=8)
+        self._stop=threading.Event();self.error_code=0;self.state='starting'
+        self._thread=threading.Thread(target=self._run,name='PFC-Outlook-hook',daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        with self._gate:
+            self._stop.set()
+            if self._router:self._router.accepting=False
+        if self._api and self._thread_id:self._api.user.PostThreadMessageW(self._thread_id,0x12,0,0)
+        for thread in (self._thread,self._worker):
+            if thread and thread is not threading.current_thread():thread.join(timeout=.75)
+        self.state='stopping' if any(t and t.is_alive() for t in (self._thread,self._worker)) else 'off'
+
+    def _callback(self,code,message,pointer):
+        api=self._api
+        try:
+            if code==0 and message in (0x100,0x101,0x104,0x105) and self.state=='on':
+                data=ctypes.cast(pointer,ctypes.POINTER(api.HookData)).contents
+                # Ignore all synthetic input, including our own chord.
+                if not data.flags&0x10:
+                    vk=outlook_trigger_vk(data.vkCode,data.scanCode,data.flags)
+                    relevant=vk in self._router.mapping or vk in self._router.captured
+                    foreground=api.foreground() if relevant else None
+                    swallow,action=self._router.event(vk,message in (0x100,0x104),foreground,
+                                                     api.modifiers_down() if relevant else False)
+                    if action:
+                        try:self._queue.put_nowait((time.monotonic(),action))
+                        except queue.Full:self.state='overload';self._router.cancel()
+                    if swallow:return 1
+        except Exception:
+            self.state='hook-error';self._router.cancel()
+        return api.user.CallNextHookEx(None,code,message,pointer)
+
+    def _send(self):
+        while not self._stop.is_set():
+            try:created,(foreground,target)=self._queue.get(timeout=.05)
+            except queue.Empty:continue
+            # Key-up callback precedes the asynchronous state update.
+            if self._stop.wait(.005):break
+            try:
+                with self._gate:
+                    if (not self._stop.is_set() and self.state=='on' and time.monotonic()-created<.25
+                            and not self._api.modifiers_down() and self._api.foreground()==foreground):
+                        self._api.chord(target)
+            except Exception as exc:
+                self.error_code=int(getattr(exc,'winerror',None) or getattr(exc,'errno',0) or 0)
+                self.state='send-error';self._router.cancel()
+
+    def _run(self):
+        hook=focus_hook=mutex=None;owned=False
+        try:
+            api=self._api=WinOutlookAPI();msg=api.w.MSG()
+            api.user.PeekMessageW(ctypes.byref(msg),None,0,0,0)
+            self._thread_id=api.kernel.GetCurrentThreadId()
+            mutex=api.kernel.CreateMutexW(None,False,'Local\\PFC.OutlookHotkeys.v1')
+            if not mutex:raise ctypes.WinError(ctypes.get_last_error())
+            owned=api.kernel.WaitForSingleObject(mutex,0) in (0,0x80)
+            if not owned:self.state='another-instance';return
+            def changed_focus(*_args):api.epoch+=1
+            self._focus_proc=api.focus_type(changed_focus)
+            focus_hook=api.user.SetWinEventHook(3,3,None,self._focus_proc,0,0,0)
+            if not focus_hook:raise ctypes.WinError(ctypes.get_last_error())
+            self._hook_proc=api.proc_type(self._callback)
+            hook=api.user.SetWindowsHookExW(13,self._hook_proc,api.kernel.GetModuleHandleW(None),0)
+            if not hook:raise ctypes.WinError(ctypes.get_last_error())
+            if self._stop.is_set():return
+            self.state='on'
+            self._worker=threading.Thread(target=self._send,name='PFC-Outlook-send',daemon=True);self._worker.start()
+            while not self._stop.is_set():
+                result=api.user.GetMessageW(ctypes.byref(msg),None,0,0)
+                if result==0:break
+                if result==-1:raise ctypes.WinError(ctypes.get_last_error())
+                api.user.TranslateMessage(ctypes.byref(msg));api.user.DispatchMessageW(ctypes.byref(msg))
+        except Exception as exc:
+            self.error_code=int(getattr(exc,'winerror',None) or getattr(exc,'errno',0) or 0);self.state='hook-error'
+        finally:
+            self._stop.set()
+            if self._router:self._router.cancel()
+            if hook:self._api.user.UnhookWindowsHookEx(hook)
+            if focus_hook:self._api.user.UnhookWinEvent(focus_hook)
+            if owned:self._api.kernel.ReleaseMutex(mutex)
+            if mutex:self._api.kernel.CloseHandle(mutex)
+            self._thread_id=0
+            if self.state=='on':self.state='off'
+
+
+# Source: pycommander/outlooksettings.py
+"""Compact, draft-first Outlook key mappings; no recording or test-mail action."""
+import os
+import tkinter as tk
+from tkinter import ttk,messagebox
+
+
+
+
+
+
+
+
+
+OUTLOOK_STATUS_TEXT={
+    'off':'Off', 'starting':'Starting…', 'on':'On · Outlook foreground only',
+    'windows-only':'Windows only', 'no-mappings':'No enabled mappings',
+    'another-instance':'Already active in another PFC instance', 'stopping':'Stopping…',
+    'hook-error':'Unavailable · keyboard hook failed', 'send-error':'Paused · shortcut input failed',
+    'overload':'Paused · input queue full', 'invalid':'Off · invalid saved mappings',
+}
+
+
+class OutlookHotkeyDialog(tk.Toplevel):
+    def __init__(self,app,parent=None):
+        super().__init__(parent or app);self.withdraw();self.app=app;self.owner=parent or app
+        self.title(tr('Outlook hotkeys'));self.transient(self.owner)
+        self.rows=[];self._poll_job=None;self._closing=False
+        try:settings=read_outlook_settings(app.config_data)
+        except (ValueError,TypeError):settings=default_outlook_settings()
+        self.original=settings;self.enabled=tk.BooleanVar(self,value=settings['enabled'])
+        self.status=tk.StringVar(self);self.draft_status=tk.StringVar(self)
+        self.enabled.trace_add('write',self._changed)
+        frame=ttk.Frame(self,padding=10);frame.pack(fill='both',expand=True)
+        self.enable_control=ttk.Checkbutton(frame,text=tr('Enable Outlook hotkeys'),variable=self.enabled)
+        self.enable_control.pack(anchor='w')
+        self.state_label=ttk.Label(frame,textvariable=self.status,wraplength=640);self.state_label.pack(anchor='w',pady=(4,8))
+        self.notes=[self.state_label]
+        for text in ('Only in desktop Outlook. PFC must stay running; minimizing is OK.',):
+            label=ttk.Label(frame,text=tr(text),wraplength=640);label.pack(fill='x',pady=(0,5));self.notes.append(label)
+        # Reserve actions before allocating the scrollable mapping viewport.
+        bottom=ttk.Frame(frame);bottom.pack(side='bottom',fill='x')
+        table=ttk.Frame(frame);table.pack(fill='both',expand=True,pady=6)
+        table.rowconfigure(0,weight=1);table.columnconfigure(0,weight=1)
+        self.canvas=tk.Canvas(table,highlightthickness=0,height=220,bg=app.palette['window'])
+        self.canvas.grid(row=0,column=0,sticky='nsew')
+        vertical=ttk.Scrollbar(table,orient='vertical',command=self.canvas.yview);vertical.grid(row=0,column=1,sticky='ns')
+        horizontal=ttk.Scrollbar(table,orient='horizontal',command=self.canvas.xview);horizontal.grid(row=1,column=0,sticky='ew')
+        self.canvas.configure(yscrollcommand=vertical.set,xscrollcommand=horizontal.set)
+        self.table=ttk.Frame(self.canvas,padding=3);self._table_id=self.canvas.create_window(0,0,window=self.table,anchor='nw')
+        self.table.bind('<Configure>',lambda _e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>',self._fit_table)
+        toolbar=ttk.Frame(bottom);toolbar.pack(fill='x')
+        self.add_button=ttk.Button(toolbar,text=tr('Add mapping'),command=self.add_row);self.add_button.pack(side='left')
+        ttk.Button(toolbar,text=tr('Restore defaults'),command=self.restore_defaults).pack(side='left',padx=6)
+        ttk.Button(toolbar,text=tr('Details…'),command=self.details).pack(side='right')
+        label=ttk.Label(bottom,text=tr('Configure Ctrl+Shift+1–9 in Outlook first. Disable other remappers for these keys.'),wraplength=640)
+        label.pack(fill='x',pady=(8,4));self.notes.append(label)
+        footer=ttk.Frame(bottom);footer.pack(fill='x',pady=(6,0))
+        self.draft_label=ttk.Label(footer,textvariable=self.draft_status);self.draft_label.pack(side='left')
+        actions=ttk.Frame(footer);actions.pack(side='right')
+        ttk.Button(actions,text=tr('Cancel'),command=self.close).pack(side='right')
+        self.ok_button=ttk.Button(actions,text=tr('OK'),command=lambda:self.apply(True));self.ok_button.pack(side='right',padx=6)
+        self.apply_button=ttk.Button(actions,text=tr('Apply'),command=self.apply);self.apply_button.pack(side='right')
+        def fit_footer(event):
+            self.draft_label.pack_forget();actions.pack_forget()
+            self.draft_label.pack(side='top' if self.draft_label.winfo_reqwidth()+actions.winfo_reqwidth()+12>event.width else 'left',anchor='w')
+            actions.pack(side='right')
+        footer.bind('<Configure>',fit_footer)
+        for row in settings['bindings']:self.add_row(row)
+        self.protocol('WM_DELETE_WINDOW',self.close);self.bind('<Escape>',lambda _e:self.close())
+        self.bind('<Control-Return>',lambda _e:self.apply(True));guard_dialog_keys(self)
+        area=popup_work_area(self.owner);width=min(820,area[2]-area[0]-40);height=min(610,area[3]-area[1]-64)
+        self.geometry(f'{max(360,width)}x{max(280,height)}');self.minsize(min(480,width),min(350,height))
+        self.bind('<Configure>',self._wrap,add='+')
+        self.deiconify();position_popup_in_work_area(self,self.owner,area)
+        self._visibility=WindowVisibilityGuard(self,fit_to_monitor=True,role='Outlook hotkeys')
+        self.grab_set();self.enable_control.focus_set();self._changed();self._poll()
+        if os.name!='nt':self.enable_control.state(['disabled'])
+
+    def details(self):
+        messagebox.showinfo(tr('Outlook hotkeys'),tr(
+            'Release a key to run its Quick Step once. Modified keys keep their normal behavior.')+'\n\n'+tr(
+            '` is the physical key below Esc (the same key as ~ on US keyboards).')+'\n\n'+tr(
+            'Same privilege level required. Browser Outlook is not supported. No mail, window titles or typed text are recorded.')+'\n\n'+tr(
+            'Closing PFC stops the mappings. Outlook decides what each Quick Step does; mappings do not create or change Quick Steps.'),parent=self)
+
+    def _wrap(self,event):
+        if event.widget is self:
+            for label in self.notes:label.configure(wraplength=max(200,self.winfo_width()-28))
+
+    def _fit_table(self,_event=None):
+        self.table.update_idletasks()
+        self.canvas.itemconfigure(self._table_id,width=max(self.canvas.winfo_width(),self.table.winfo_reqwidth()))
+
+    def add_row(self,row=None):
+        if len(self.rows)>=12:return
+        if row is None:
+            used={item['key'].get() for item in self.rows}
+            key=next((k for k in OUTLOOK_TRIGGER_KEYS if k not in used),None)
+            if key is None:return
+            row={'key':key,'target':'Ctrl+Shift+1','enabled':False}
+        item={'key':tk.StringVar(self,value=row['key']), 'target':tk.StringVar(self,value=row['target']),
+              'enabled':tk.BooleanVar(self,value=row['enabled'])}
+        self.rows.append(item)
+        for var in item.values():var.trace_add('write',self._changed)
+        self._rebuild_rows();self._changed()
+
+    def _rebuild_rows(self):
+        for child in self.table.winfo_children():child.destroy()
+        for column,text in enumerate(('On','Trigger','Outlook shortcut','')):
+            ttk.Label(self.table,text=tr(text)).grid(row=0,column=column,sticky='w',padx=5,pady=3)
+        for number,item in enumerate(self.rows,1):
+            ttk.Checkbutton(self.table,variable=item['enabled']).grid(row=number,column=0,padx=5,pady=5)
+            ttk.Combobox(self.table,textvariable=item['key'],values=tuple(OUTLOOK_TRIGGER_KEYS),state='readonly',width=7).grid(row=number,column=1,sticky='ew',padx=5)
+            ttk.Combobox(self.table,textvariable=item['target'],values=OUTLOOK_TARGET_KEYS,state='readonly',width=19).grid(row=number,column=2,sticky='ew',padx=5)
+            ttk.Button(self.table,text=tr('Remove'),command=lambda i=item:self.remove_row(i)).grid(row=number,column=3,padx=5)
+        self.table.columnconfigure(2,weight=1)
+        self._fit_table()
+
+    def remove_row(self,item):
+        if len(self.rows)<=1:return
+        self.rows.remove(item)
+        # Keep removed variables owned by this dialog until UI-thread destruction.
+        self._retired=getattr(self,'_retired',[])+list(item.values())
+        self._rebuild_rows();self._changed()
+
+    def restore_defaults(self):
+        self._retired=getattr(self,'_retired',[])+[v for item in self.rows for v in item.values()]
+        self.rows=[];self.enabled.set(False)
+        for row in default_outlook_settings()['bindings']:self.add_row(row)
+
+    def value(self):
+        return {'enabled':bool(self.enabled.get()),'bindings':[{k:v.get() for k,v in row.items()} for row in self.rows]}
+
+    def _changed(self,*_args):
+        if not hasattr(self,'apply_button'):return
+        dirty=self.value()!=self.original
+        self.apply_button.state(['!disabled'] if dirty else ['disabled'])
+        self.draft_status.set(tr('Unsaved changes') if dirty else tr('No pending changes'))
+        self.add_button.state(['disabled'] if len(self.rows)>=12 else ['!disabled'])
+
+    def _poll(self):
+        if self._closing:return
+        service=self.app._outlook_keys
+        self.status.set(tr('Status')+': '+tr(OUTLOOK_STATUS_TEXT.get(service.state,'Unavailable'))+
+                        (f' · {service.error_code}' if service.error_code else ''))
+        self._poll_job=self.after(400,self._poll)
+
+    def apply(self,close=False):
+        try:value=validate_outlook_settings(self.value())
+        except ValueError as exc:
+            messagebox.showerror(tr('Outlook hotkeys'),tr(str(exc)),parent=self);return
+        if os.name!='nt' and value['enabled']:
+            messagebox.showerror(tr('Outlook hotkeys'),tr('Windows only'),parent=self);return
+        try:self.app.set_outlook_hotkeys(value)
+        except OSError:
+            messagebox.showerror(tr('Outlook hotkeys'),tr('Settings could not be saved.'),parent=self);return
+        self.original=value;self._changed()
+        if close:self.close()
+
+    def close(self):
+        self.destroy()
+        try:
+            if self.owner is not self.app and self.owner.winfo_exists():self.owner.grab_set();self.owner.focus_set()
+        except tk.TclError:pass
+
+    def destroy(self):
+        if self._closing:return
+        self._closing=True
+        if self._poll_job is not None:self.after_cancel(self._poll_job);self._poll_job=None
+        guard=getattr(self,'_visibility',None)
+        if guard:guard.close()
+        super().destroy()
+        release_owned_variables(self,'rows','enabled','status','draft_status','_retired')
+
+
 # Source: pycommander/settings.py
 """Categorized, draft-first preferences. No filesystem scanning or network preview."""
 import os
@@ -10189,6 +10709,10 @@ class SettingsDialog(tk.Toplevel):
             if key=='recycle_bin':self.danger_note=self._label(self.page,'')
             if key=='time_style':self.date_example=self._label(self.page,'')
         if category=='navigation':self._prefix_rows()
+        if category=='general':
+            ttk.Separator(self.page).pack(fill='x',pady=8)
+            ttk.Button(self.page,text=tr('Outlook hotkeys')+'…',style='Prefs.TButton',
+                       command=lambda:self.app.show_outlook_hotkeys(parent=self)).pack(anchor='w',pady=4)
         for label in self.wrap_labels:
             label.configure(wraplength=max(140,self.canvas.winfo_width()-36))
         self._changed()
@@ -43159,7 +43683,9 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-__version__ = "0.19.5"
+__version__ = "0.19.6"
+
+
 
 
 
@@ -43283,8 +43809,12 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
     return text[:left] + marker + text[-right:]
 
 # The single-file builder replaces this fallback with a fixed date literal.
-BUILD_DATE = "2026/11/17"
+BUILD_DATE = "2026/11/30"
 VERSION_HISTORY = (
+    ("v0.19.6", "2026/11/30", (
+        "Added: Optional foreground-only Outlook Quick Step key mappings, with editable shortcuts and release-once triggers.",
+        "Added: Outlook hotkey settings, safe pass-through outside Outlook, pause-on-error diagnostics and automatic cleanup.",
+    )),
     ("v0.19.5", "2026/11/17", (
         "Improved: Control indicators share scanline coverage to reduce first-use rendering cost without changing their pixels.",
         "Fixed: Snapped-window borders are preserved; normal work-area fitting is recorded as Info rather than a lost-window warning.",
@@ -45852,6 +46382,10 @@ class Commander(tk.Tk):
         self.config_data = configparser.ConfigParser()
         self.config_data.read(self.ini_path, encoding="utf-8")
         ensure_config_defaults(self.config_data)
+        self._outlook_keys=OutlookKeyService()
+        self._outlook_poll_job=None
+        self._outlook_reported_state=None
+        self.outlook_hotkey_window=None
         # Legacy debug settings no longer control automatic diagnostics.
         self.config_data.remove_section('debug')
         self.home_prefixes = discover_home_prefixes()
@@ -46147,6 +46681,7 @@ class Commander(tk.Tk):
         self.save_config()
         self._sync_auto_start(show_error=False)
         self._start_windows_tray()
+        self._configure_outlook_hotkeys()
         self._schedule_auto_refresh(250)
         self._schedule_clipboard_summary(250)
         self._schedule_auto_font_size(delay=300)
@@ -46157,6 +46692,44 @@ class Commander(tk.Tk):
     def _settings_are_open(self):
         dialog=getattr(self,'settings_window',None)
         return dialog is not None and dialog.winfo_exists()
+
+    def _configure_outlook_hotkeys(self):
+        if self._outlook_poll_job is not None:
+            self.after_cancel(self._outlook_poll_job);self._outlook_poll_job=None
+        try:self._outlook_keys.start(read_outlook_settings(self.config_data))
+        except (ValueError,TypeError):
+            self._outlook_keys.stop();self._outlook_keys.state='invalid'
+        self._poll_outlook_hotkeys()
+
+    def _poll_outlook_hotkeys(self):
+        self._outlook_poll_job=None
+        state=self._outlook_keys.state
+        if state!=self._outlook_reported_state:
+            self._outlook_reported_state=state
+            if state in ('invalid','hook-error','send-error','overload','another-instance'):
+                self.debug_log.event('outlook.hotkeys.unavailable',severity='WARNING',automatic=True,
+                    include_context=False,reason=state,winerror=self._outlook_keys.error_code)
+        if state not in ('off','windows-only','no-mappings','invalid'):
+            self._outlook_poll_job=self.after(500,self._poll_outlook_hotkeys)
+
+    def set_outlook_hotkeys(self,value):
+        previous=dict(self.config_data.items('outlook_hotkeys')) if self.config_data.has_section('outlook_hotkeys') else None
+        write_outlook_settings(self.config_data,value)
+        try:write_config_atomic(self.config_data,self.ini_path)
+        except OSError as exc:
+            self.config_data.remove_section('outlook_hotkeys')
+            if previous is not None:self.config_data['outlook_hotkeys']=previous
+            self.debug_log.event('outlook.hotkeys.settings.failed',severity='WARNING',automatic=True,
+                include_context=False,errno=exc.errno,winerror=getattr(exc,'winerror',None))
+            raise
+        self._configure_outlook_hotkeys()
+
+    def show_outlook_hotkeys(self,parent=None):
+        self.header_popup.close_all()
+        window=self.outlook_hotkey_window
+        if window is not None and window.winfo_exists():window.lift();window.focus_set()
+        else:self.outlook_hotkey_window=OutlookHotkeyDialog(self,parent)
+        return 'break'
 
     def show_vcs_actions(self):
         return self.vcs_actions.show()
@@ -46186,6 +46759,7 @@ class Commander(tk.Tk):
             ('Refresh', 'Files', 'Ctrl+R', 'reload 刷新 重新整理', self.refresh),
             ('Rename', 'Files', 'F2', 'rename multi 批次 改名 重命名', self.rename),
             ('Folder Space Analyzer', 'Tools', '', 'disk space 磁碟 磁盘 容量', self.show_space_analyzer),
+            ('Outlook hotkeys', 'Tools', '', 'Outlook Quick Steps 快速步驟 快速步骤 快捷键 快捷鍵', self.show_outlook_hotkeys),
             ('Copy Paths', 'Files', 'F11', 'copy path 路徑 路径', self.copy_paths),
             ('Check Update', 'Help', '', 'update 更新 升級 升级', self.check_update),
             ('Help', 'Help', 'F1', 'help 幫助 帮助', self.show_help),
@@ -46434,6 +47008,8 @@ class Commander(tk.Tk):
 
     def _close_diagnostics(self,event):
         if event.widget is self:
+            service=getattr(self,'_outlook_keys',None)
+            if service:service.stop()
             self._directory_reader.close()
             if self._ui_latency_job is not None:
                 self.after_cancel(self._ui_latency_job)
@@ -46902,6 +47478,7 @@ class Commander(tk.Tk):
         tools.add_command(label=tr("Preview"), accelerator="F3", command=self.preview)
         tools.add_command(label=tr("Compare"), accelerator="F9", command=self.compare_selected)
         tools.add_command(label=tr("Folder Space Analyzer"), command=self.show_space_analyzer)
+        tools.add_command(label=tr('Outlook hotkeys')+'…',command=self.show_outlook_hotkeys)
         tools.add_separator()
         tools.add_command(label=tr('PFC Settings')+'…', command=self.show_settings)
         tools.add_command(label=tr('Command search')+'…', accelerator='Ctrl+Shift+P', command=self.show_command_palette)

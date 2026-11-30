@@ -13,7 +13,7 @@ MODULES = (
     "tabicons", "tabs", "tooltip", "columnsettings", "pathbar", "homeprefix",
     "cloudstatus", "marquee", "detailcells", "singlepanel", "windowplacement",
     "settingsshots", "workflowdata", "nativecrash", "debuglog", "dialogs", "workflows",
-    "workspaces", "syncprogress", "transferprogress", "operationui", "settingspreview", "settings", "vcsactions",
+    "workspaces", "syncprogress", "transferprogress", "operationui", "settingspreview", "outlookkeys", "outlooksettings", "settings", "vcsactions",
     "actionbar", "flowlayout", "vcsui", "comparecolors", "reviewcore", "reviewstorage",
     "workbook", "reviewjobs", "reviewui", "workbookui", "archivereview",
     "archivereviewui", "textio", "compare", "mdworkspace", "mdworkspaceui",
