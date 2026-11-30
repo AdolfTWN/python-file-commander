@@ -44,7 +44,12 @@ with tempfile.TemporaryDirectory(prefix='pfc-safe-causes-') as raw:
     pfc.Commander._find_ini_path=staticmethod(lambda:folder/'pfc.ini')
     pfc.Commander._sync_auto_start=lambda *a,**k:True
     pfc.Commander._start_windows_tray=lambda *a:None
-    app=pfc.Commander();errors=[];app.report_callback_exception=lambda *e:errors.append(str(e))
+    # Both source/portable fixtures run concurrently in the full inventory.
+    # Never select another fixture's same-named event from the real shared log.
+    log_type=pfc.DiagnosticLog
+    with patch.object(pfc,'DiagnosticLog',lambda version,**kw:log_type(version,directory=folder/'logs',**kw)):
+        app=pfc.Commander()
+    errors=[];app.report_callback_exception=lambda *e:errors.append(str(e))
     try:
         app.auto_font_size_var.set(False)
         job=app._directory_reader.submit('diagnostic-fixture',folder/'PRIVATE_MISSING',False,False)
