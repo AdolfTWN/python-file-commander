@@ -21,6 +21,40 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    'Middle click': ('中鍵','中键','가운데 클릭'),
+    'Back button': ('返回鍵','后退键','뒤로 버튼'),
+    'Forward button': ('前進鍵','前进键','앞으로 버튼'),
+    'Not maintained · device setting unchanged': ('未維持 · 未更動裝置設定','未维持 · 未更改设备设置','유지 안 함 · 장치 설정 변경 없음'),
+    'Added: Opt-in mouse button shortcuts and native MX Master 3S thumb-wheel inversion with saved originals and readback verification.': ('新增：可選用的滑鼠按鈕快捷鍵，以及保存原設定並讀回核對的 MX Master 3S 原生拇指滾輪反向。','新增：可选用的鼠标按钮快捷键，以及保存原设置并回读核对的 MX Master 3S 原生拇指滚轮反向。','추가: 선택형 마우스 버튼 단축키 및 원래 설정 백업·읽기 검증이 있는 MX Master 3S 기본 엄지 휠 반전.'),
+    'MX Master 3S controls': ('MX Master 3S 控制','MX Master 3S 控制','MX Master 3S 제어'),
+    'Enable button shortcuts': ('啟用按鈕快捷鍵','启用按钮快捷键','버튼 단축키 사용'),
+    'All mice · all apps · keep PFC running': ('所有滑鼠 · 所有應用程式 · PFC 需保持執行','所有鼠标 · 所有应用程序 · PFC 需保持运行','모든 마우스 · 모든 앱 · PFC 실행 유지'),
+    'On · all mice': ('已啟用 · 所有滑鼠','已启用 · 所有鼠标','켜짐 · 모든 마우스'),
+    'Buttons': ('按鈕','按钮','버튼'),
+    'Thumb wheel': ('拇指滾輪','拇指滚轮','엄지 휠'),
+    'Maintain wheel inversion': ('維持滾輪反向','维持滚轮反向','휠 반전 유지'),
+    'Native thumb wheel': ('原生拇指滾輪','原生拇指滚轮','기본 엄지 휠'),
+    'Native inversion verified': ('原生反向已讀回確認','原生反向已回读确认','기본 반전 확인됨'),
+    'Original wheel settings restored': ('已還原原始滾輪設定','已还原原始滚轮设置','원래 휠 설정 복원됨'),
+    'Waiting for Bolt receiver · slot 5': ('等待 Bolt 接收器 · 配對槽 5','等待 Bolt 接收器 · 配对槽 5','Bolt 수신기 대기 중 · 슬롯 5'),
+    'Receiver timed out · retrying': ('接收器逾時 · 將重試','接收器超时 · 将重试','수신기 시간 초과 · 재시도 중'),
+    'Exit the standalone mouse utility or other PFC instance': ('請先結束獨立滑鼠工具或其他 PFC 實例','请先退出独立鼠标工具或其他 PFC 实例','독립 마우스 도구 또는 다른 PFC를 종료하세요'),
+    'Exit Options+ and its agent, then Retry': ('請先結束 Options+ 及其代理，再重試','请先退出 Options+ 及其代理，再重试','Options+와 에이전트 종료 후 재시도'),
+    'Unsupported or ambiguous receiver/device · no change': ('接收器／裝置不支援或不明確 · 未變更','接收器／设备不支持或不明确 · 未更改','지원하지 않거나 모호한 수신기/장치 · 변경 없음'),
+    'Original settings unavailable or mismatched · no change': ('原設定不存在或不符 · 未變更','原设置不存在或不匹配 · 未更改','원래 설정이 없거나 불일치 · 변경 없음'),
+    'Wheel readback failed · inspect and restore': ('滾輪讀回核對失敗 · 請檢查並還原','滚轮回读核对失败 · 请检查并还原','휠 읽기 검증 실패 · 확인 후 복원'),
+    'Device operation failed · inspect and Retry': ('裝置操作失敗 · 請檢查並重試','设备操作失败 · 请检查并重试','장치 작업 실패 · 확인 후 재시도'),
+    'Unavailable · mouse hook failed': ('無法使用 · 滑鼠掛鉤失敗','无法使用 · 鼠标钩子失败','사용 불가 · 마우스 훅 실패'),
+    'MX Master 3S · Bolt slot 5 only · no Bluetooth': ('MX Master 3S · 僅 Bolt 配對槽 5 · 不支援藍牙','MX Master 3S · 仅 Bolt 配对槽 5 · 不支持蓝牙','MX Master 3S · Bolt 슬롯 5만 · Bluetooth 제외'),
+    'Wheel settings stay on the mouse after PFC exits.': ('PFC 結束後，滾輪設定仍保留在滑鼠上。','PFC 退出后，滚轮设置仍保留在鼠标上。','PFC 종료 후에도 휠 설정은 마우스에 남습니다.'),
+    'Restore original wheel settings…': ('還原原始滾輪設定…','还原原始滚轮设置…','원래 휠 설정 복원…'),
+    'Apply or cancel pending changes before restoring.': ('請先套用或取消待存變更，再還原。','请先应用或取消待存更改，再还原。','복원 전에 변경 사항을 적용하거나 취소하세요.'),
+    'Stop maintenance and restore the saved original wheel settings on this receiver?': ('停止維持反向，並在此接收器還原保存的原始滾輪設定？','停止维持反向，并在此接收器还原保存的原始滚轮设置？','유지를 중지하고 이 수신기의 저장된 원래 휠 설정을 복원할까요?'),
+    'Apply native inversion to Bolt slot 5? The setting stays on the mouse after PFC exits. PFC saves the current wheel settings first; Restore reverts to that snapshot.': ('在 Bolt 配對槽 5 套用原生反向？PFC 結束後設定仍保留。PFC 會先保存目前設定；還原會回復至該快照。','在 Bolt 配对槽 5 应用原生反向？PFC 退出后设置仍保留。PFC 会先保存当前设置；还原会恢复至该快照。','Bolt 슬롯 5에 기본 반전을 적용할까요? PFC 종료 후에도 유지됩니다. 먼저 현재 설정을 저장하며 복원 시 그 상태로 되돌립니다.'),
+    'Buttons apply to every mouse, not just MX Master. Release once to run; modified clicks keep their original behavior. Same privilege level required.': ('按鈕映射套用到所有滑鼠，不限 MX Master。放開時觸發一次；搭配修飾鍵的點擊保留原行為。需相同權限層級。','按钮映射应用到所有鼠标，不限 MX Master。松开时触发一次；搭配修饰键的点击保留原行为。需相同权限级别。','버튼 매핑은 모든 마우스에 적용됩니다. 놓을 때 한 번 실행하며 보조키 클릭은 원래 동작을 유지합니다. 같은 권한 수준이 필요합니다.'),
+    'Exit the standalone mouse utility and Options+ (including its agent) before enabling PFC controls. No programs are stopped automatically.': ('啟用前請先結束獨立滑鼠工具及 Options+（含代理）。PFC 不會自動關閉其他程式。','启用前请先退出独立鼠标工具及 Options+（含代理）。PFC 不会自动关闭其他程序。','사용 전에 독립 마우스 도구와 Options+(에이전트 포함)를 종료하세요. 다른 프로그램을 자동 종료하지 않습니다.'),
+    'Native wheel support is limited to one Bolt receiver, slot 5, and a verified MX Master 3S. Bluetooth and other slots are not changed. Vertical scrolling is untouched.': ('原生滾輪僅支援單一 Bolt 接收器的配對槽 5，且須確認為 MX Master 3S。不變更藍牙及其他配對槽；垂直捲動不受影響。','原生滚轮仅支持单一 Bolt 接收器的配对槽 5，且须确认为 MX Master 3S。不更改蓝牙及其他配对槽；垂直滚动不受影响。','기본 휠은 Bolt 수신기 하나의 슬롯 5에 있는 확인된 MX Master 3S만 지원합니다. Bluetooth·다른 슬롯·세로 스크롤은 변경하지 않습니다.'),
+    'Unchecking maintenance stops future wheel writes; it does not undo device settings. Restore uses the snapshot saved before the first PFC change, not factory defaults or an older utility backup.': ('取消維持僅停止後續寫入，不會撤銷裝置設定。「還原」使用首次 PFC 變更前的快照，不是出廠值或舊工具的備份。','取消维持仅停止后续写入，不会撤销设备设置。“还原”使用首次 PFC 更改前的快照，不是出厂值或旧工具的备份。','유지 해제는 이후 쓰기만 중지하며 장치 설정을 취소하지 않습니다. 복원은 최초 PFC 변경 전 스냅샷을 사용하며 공장값이나 이전 도구 백업이 아닙니다.'),
     'Added: Optional foreground-only Outlook Quick Step key mappings, with editable shortcuts and release-once triggers.': ('新增：可選用的 Outlook 前景快速步驟按鍵映射，支援編輯快捷鍵並於放開時觸發一次。','新增：可选用的 Outlook 前台快速步骤按键映射，支持编辑快捷键并于松开时触发一次。','추가: Outlook 활성 창의 빠른 단계 키 매핑, 편집 가능한 단축키와 키 해제 시 한 번 실행.'),
     'Added: Outlook hotkey settings, safe pass-through outside Outlook, pause-on-error diagnostics and automatic cleanup.': ('新增：Outlook 快捷鍵設定、其他視窗保留原按鍵、錯誤暫停診斷及自動清理。','新增：Outlook 快捷键设置、其他窗口保留原按键、错误暂停诊断及自动清理。','추가: Outlook 단축키 설정, 다른 창의 원래 키 유지, 오류 시 일시 중지 진단 및 자동 정리.'),
     'Outlook hotkeys': ('Outlook 快捷鍵','Outlook 快捷键','Outlook 단축키'),
@@ -8060,6 +8094,12 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    if row.get('event')=='mouse.controls.unavailable':
+        lines.append('Mouse buttons: '+str(row.get('buttons','unknown')))
+        lines.append('Native thumb wheel: '+str(row.get('wheel','unknown')))
+        lines.append('Review Tools > MX Master 3S controls. Settings remain on the mouse until restored.')
+    if row.get('event')=='mouse.controls.settings.failed':
+        lines.append('Mouse settings were not saved; previous settings remain unchanged.')
     if row.get('event')=='outlook.hotkeys.unavailable':
         lines.append('Outlook hotkeys: '+str(row.get('reason','unknown')))
         lines.append('Mappings are paused or unavailable. Review Tools > Outlook hotkeys.')
@@ -9789,7 +9829,7 @@ class OutlookKeyRouter:
         return True,None
 
 
-class WinOutlookAPI:
+class WinInputAPI:
     """Pointer-width-correct Windows API surface; no process injection or DLLs."""
     def __init__(self):
         from ctypes import wintypes as w
@@ -9840,6 +9880,28 @@ class WinOutlookAPI:
         for lib,name,args,result in signatures:
             function=getattr(lib,name);function.argtypes=args;function.restype=result
 
+    def modifiers_down(self):
+        return any(self.user.GetAsyncKeyState(key)&0x8000 for key in OUTLOOK_MODIFIERS)
+
+    def send_keys(self,keys,marker):
+        events=(self.Input*(2*len(keys)))()
+        for event,(key,up) in zip(events,[(k,False) for k in keys]+[(k,True) for k in reversed(keys)]):
+            event.type=1;event.ki.wVk=key;event.ki.dwFlags=2 if up else 0
+            event.ki.dwExtraInfo=marker
+        count=len(events)
+        sent=self.user.SendInput(count,events,ctypes.sizeof(self.Input))
+        if sent!=count:
+            # Never replay ambiguous input. Release only keys we might have
+            # inserted, in reverse order, if any part of the batch was sent.
+            if sent:
+                releases=(self.Input*len(keys))()
+                for event,key in zip(releases,reversed(keys)):
+                    event.type=1;event.ki.wVk=key;event.ki.dwFlags=2;event.ki.dwExtraInfo=marker
+                self.user.SendInput(len(keys),releases,ctypes.sizeof(self.Input))
+            raise OSError(ctypes.get_last_error(),'Shortcut input was not fully delivered')
+
+
+class WinOutlookAPI(WinInputAPI):
     def foreground(self):
         epoch=self.epoch
         hwnd=self.user.GetForegroundWindow()
@@ -9858,24 +9920,8 @@ class WinOutlookAPI:
             return result if self.user.GetForegroundWindow()==hwnd and self.epoch==epoch else None
         finally:self.kernel.CloseHandle(handle)
 
-    def modifiers_down(self):
-        return any(self.user.GetAsyncKeyState(key)&0x8000 for key in OUTLOOK_MODIFIERS)
-
     def chord(self,target):
-        keys=(0x11,0x10,ord(target[-1]));events=(self.Input*6)()
-        for event,(key,up) in zip(events,[(k,False) for k in keys]+[(k,True) for k in reversed(keys)]):
-            event.type=1;event.ki.wVk=key;event.ki.dwFlags=2 if up else 0
-            event.ki.dwExtraInfo=0x5046434f
-        sent=self.user.SendInput(6,events,ctypes.sizeof(self.Input))
-        if sent!=6:
-            # Do not replay an ambiguous chord. Release only our possibly
-            # inserted keys; never synthesize the swallowed F-key as fallback.
-            if sent:
-                releases=(self.Input*3)()
-                for event,key in zip(releases,reversed(keys)):
-                    event.type=1;event.ki.wVk=key;event.ki.dwFlags=2;event.ki.dwExtraInfo=0x5046434f
-                self.user.SendInput(3,releases,ctypes.sizeof(self.Input))
-            raise OSError(ctypes.get_last_error(),'Outlook shortcut input was not fully delivered')
+        self.send_keys((0x11,0x10,ord(target[-1])),0x5046434f)
 
 
 class OutlookKeyService:
@@ -10162,6 +10208,702 @@ class OutlookHotkeyDialog(tk.Toplevel):
         if guard:guard.close()
         super().destroy()
         release_owned_variables(self,'rows','enabled','status','draft_status','_retired')
+
+
+# Source: pycommander/mxnative.py
+"""Isolated native HID++ worker, embedded in the single portable PFC file.
+
+Adapted from the owner's windows-utilities MX Master 3S Hotkeys 1.1.6
+(8a97074829f8ec6a3b7dbba392093c18770535872f35494ba86332536d8bcb3b).
+No worker executes on import. Only Bolt 046D:C548, slot 5 and MX Master 3S.
+"""
+
+MX_NATIVE_WORKER = r'''
+"""Configure a Logitech thumb wheel through HID++, without input injection.
+
+Windows only; standard library only. Explicit apply or restore is required.
+Use --native-inverted or --restore, with --backup ORIGINAL.json.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes as c
+from ctypes import wintypes as w
+import json
+from pathlib import Path
+import os
+import hashlib
+import sys
+import time
+
+PENDING_IO = []  # Keep asynchronous cancellation buffers alive until process exit.
+
+u = c.WinDLL('user32', use_last_error=True)
+k = c.WinDLL('kernel32', use_last_error=True)
+
+
+class Device(c.Structure):
+    _fields_ = [('handle', w.HANDLE), ('type', w.DWORD)]
+
+
+class HidInfo(c.Structure):
+    _fields_ = [('vendor', w.DWORD), ('product', w.DWORD), ('version', w.DWORD),
+                ('page', w.USHORT), ('usage', w.USHORT)]
+
+
+class InfoUnion(c.Union):
+    _fields_ = [('hid', HidInfo), ('padding', c.c_byte * 24)]
+
+
+class DeviceInfo(c.Structure):
+    _fields_ = [('size', w.DWORD), ('type', w.DWORD), ('data', InfoUnion)]
+
+
+class Overlapped(c.Structure):
+    _fields_ = [('internal', c.c_size_t), ('internal_high', c.c_size_t),
+                ('offset', w.DWORD), ('offset_high', w.DWORD), ('event', w.HANDLE)]
+
+
+u.GetRawInputDeviceList.argtypes = [c.POINTER(Device), c.POINTER(w.UINT), w.UINT]
+u.GetRawInputDeviceList.restype = w.UINT
+u.GetRawInputDeviceInfoW.argtypes = [w.HANDLE, w.UINT, w.LPVOID, c.POINTER(w.UINT)]
+u.GetRawInputDeviceInfoW.restype = w.UINT
+k.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE]
+k.CreateFileW.restype = w.HANDLE
+k.CloseHandle.argtypes = [w.HANDLE]
+k.CreateEventW.argtypes = [w.LPVOID, w.BOOL, w.BOOL, w.LPCWSTR]
+k.CreateEventW.restype = w.HANDLE
+for name in ('ReadFile', 'WriteFile'):
+    getattr(k, name).argtypes = [w.HANDLE, w.LPVOID, w.DWORD, c.POINTER(w.DWORD), c.POINTER(Overlapped)]
+    getattr(k, name).restype = w.BOOL
+k.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+k.WaitForSingleObject.restype = w.DWORD
+k.GetOverlappedResult.argtypes = [w.HANDLE, c.POINTER(Overlapped), c.POINTER(w.DWORD), w.BOOL]
+k.GetOverlappedResult.restype = w.BOOL
+k.CancelIoEx.argtypes = [w.HANDLE, c.POINTER(Overlapped)]
+
+
+def interfaces():
+    count = w.UINT()
+    if u.GetRawInputDeviceList(None, c.byref(count), c.sizeof(Device)) == 0xffffffff:
+        raise c.WinError(c.get_last_error())
+    devices = (Device * count.value)()
+    result = u.GetRawInputDeviceList(devices, c.byref(count), c.sizeof(Device))
+    if result == 0xffffffff:
+        raise c.WinError(c.get_last_error())
+    for device in devices[:result]:
+        if device.type != 2:
+            continue
+        info = DeviceInfo(); info.size = c.sizeof(info)
+        size = w.UINT(c.sizeof(info))
+        if u.GetRawInputDeviceInfoW(device.handle, 0x2000000b, c.byref(info), c.byref(size)) == 0xffffffff:
+            continue
+        hid = info.data.hid
+        # Long HID++ reports: Logitech vendor page, usage 2 (20 bytes).
+        if (hid.vendor, hid.page, hid.usage) != (0x046d, 0xff00, 2):
+            continue
+        length = w.UINT()
+        u.GetRawInputDeviceInfoW(device.handle, 0x20000007, None, c.byref(length))
+        name = c.create_unicode_buffer(length.value + 1)
+        if u.GetRawInputDeviceInfoW(device.handle, 0x20000007, name, c.byref(length)) == 0xffffffff:
+            continue
+        yield {'path': name.value, 'product': hid.product}
+
+
+class Hidpp:
+    def __init__(self, path):
+        self.pending = PENDING_IO
+        self.handle = k.CreateFileW(path, 0xc0000000, 3, None, 3, 0x40000000, None)
+        if self.handle == c.c_void_p(-1).value:
+            raise c.WinError(c.get_last_error())
+
+    def close(self):
+        if self.handle:
+            k.CloseHandle(self.handle)
+            self.handle = None
+
+    def io(self, data=None, timeout_ms=1000):
+        buf = c.create_string_buffer(data, len(data)) if data is not None else c.create_string_buffer(20)
+        done = w.DWORD()
+        ov = Overlapped(); ov.event = k.CreateEventW(None, True, False, None)
+        if not ov.event:
+            raise c.WinError(c.get_last_error())
+        release_event = True
+        try:
+            fn = k.WriteFile if data is not None else k.ReadFile
+            ok = fn(self.handle, buf, len(buf), c.byref(done), c.byref(ov))
+            if not ok:
+                error = c.get_last_error()
+                if error != 997:
+                    raise c.WinError(error)
+                if k.WaitForSingleObject(ov.event, timeout_ms) != 0:
+                    k.CancelIoEx(self.handle, c.byref(ov))
+                    if k.WaitForSingleObject(ov.event, 250) != 0:
+                        # Cancellation is asynchronous. Keep its memory alive until
+                        # process exit; never free a pending OVERLAPPED or buffer.
+                        self.pending.append((ov, buf, done))
+                        release_event = False
+                    raise TimeoutError('HID++ request timed out')
+                if not k.GetOverlappedResult(self.handle, c.byref(ov), c.byref(done), False):
+                    raise c.WinError(c.get_last_error())
+            if data is not None and done.value != len(data):
+                raise OSError('Incomplete HID++ write')
+            return bytes(buf[:done.value])
+        finally:
+            if release_event:
+                k.CloseHandle(ov.event)
+
+    def request(self, index, feature, function, params=b'', timeout=.8):
+        header = bytes((0x11, index, feature, function | 0x0d))
+        self.io((header + params).ljust(20, b'\0'))
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            reply = self.io(timeout_ms=max(1, int((deadline-time.monotonic())*1000)))
+            if reply[:4] == header:
+                return reply[4:]
+            if len(reply) >= 7 and reply[1] == index and reply[2] == 0x8f and reply[3:5] == header[2:4]:
+                raise RuntimeError(f'HID++ error 0x{reply[5]:02x}')
+        raise TimeoutError('Matching HID++ response not received')
+
+    def feature(self, index, feature_id):
+        return self.request(index, 0, 0, feature_id.to_bytes(2, 'big'))[0]
+
+    def name(self, index):
+        feature = self.feature(index, 0x0005)
+        if not feature:
+            return 'Unknown Logitech device'
+        length = self.request(index, feature, 0)[0]
+        result = b''
+        while len(result) < length:
+            result += self.request(index, feature, 0x10, bytes((len(result),)))
+        return result[:length].decode('utf-8', errors='replace')
+
+
+
+class BackupError(RuntimeError):
+    pass
+
+
+def checked_backup(saved, state):
+    identity=('format','receiver_id','name','product','index','feature_id')
+    if not isinstance(saved,dict) or any(saved.get(k)!=state[k] for k in identity):
+        raise BackupError('Backup belongs to a different receiver or pairing slot')
+    if type(saved.get('mode')) is not int or saved['mode'] not in (0,1) or type(saved.get('inverted')) is not bool:
+        raise BackupError('Invalid original wheel settings')
+    return saved
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    action=parser.add_mutually_exclusive_group(required=True)
+    action.add_argument('--native-inverted',action='store_true')
+    action.add_argument('--restore',action='store_true')
+    action.add_argument('--probe',action='store_true')
+    parser.add_argument('--backup',type=Path,required=True)
+    args=parser.parse_args()
+    # Keep the established slot/device scope. Never probe or modify other slots.
+    endpoints=[entry for entry in interfaces() if entry['product']==0xc548]
+    if not endpoints:raise SystemExit(75)
+    if len(endpoints)!=1:raise SystemExit(76)
+    endpoint=endpoints[0];index=5
+    device=Hidpp(endpoint['path'])
+    try:
+        feature=device.feature(index,0x2150)
+        if not feature:raise SystemExit(76)
+        name=device.name(index)
+        if name.strip().casefold()!='mx master 3s':raise SystemExit(76)
+        before=device.request(index,feature,0x10)
+        if len(before)<2 or before[0] not in (0,1):raise SystemExit(76)
+        if args.probe:return  # Read-only diagnostics, even with real hardware.
+        state=dict(format=1,receiver_id=hashlib.sha256(endpoint['path'].casefold().encode()).hexdigest(),
+                   name=name,product=endpoint['product'],index=index,feature_id='0x2150',
+                   mode=before[0],inverted=bool(before[1]&1))
+        try:
+            if args.backup.exists():
+                if args.backup.stat().st_size>16384:raise BackupError('Oversize backup')
+                saved=checked_backup(json.loads(args.backup.read_text(encoding='utf-8')),state)
+            elif args.restore:
+                raise BackupError('Original settings are not available')
+            else:
+                # Exclusive create; sync before ANY settings write. Never overwrite
+                # an original snapshot with an already-modified device state.
+                with args.backup.open('x',encoding='utf-8') as output:
+                    json.dump(state,output,indent=2);output.flush();os.fsync(output.fileno())
+                saved=state
+        except (OSError,ValueError,TypeError,KeyError) as error:
+            raise BackupError('Cannot read/save original settings') from error
+        target=(saved['mode'],int(saved['inverted'])) if args.restore else (0,1)
+        if (before[0],before[1]&1)!=target:
+            device.request(index,feature,0x20,bytes((*target,0)))
+            after=device.request(index,feature,0x10)
+            if len(after)<2 or (after[0],after[1]&1)!=target:raise SystemExit(78)
+    finally:
+        device.close()
+
+
+try:
+    main()
+except BackupError:
+    raise SystemExit(77)
+except TimeoutError:
+    raise SystemExit(75)
+except OSError as error:
+    raise SystemExit(75 if getattr(error,'winerror',None) in (2,6,21,31,121,995,1167) else 79)
+except (RuntimeError,ValueError,IndexError,KeyError):
+    raise SystemExit(79)
+'''
+
+
+# Source: pycommander/mxmouse.py
+"""Opt-in mouse buttons and serialized native MX thumb-wheel maintenance.
+
+No hook, device write, registry change or helper process occurs on import.
+The original owner utility is left intact; its session mutex prevents overlap.
+"""
+
+
+import ctypes
+import json
+import os
+from pathlib import Path
+import queue
+import subprocess
+import sys
+import threading
+import time
+
+
+
+
+
+MX_BUTTONS=('Middle','Back','Forward')
+MX_TARGETS={'Ctrl+W':(0x11,0x57),'Escape':(0x1b,),'Right Arrow':(0x27,)}
+MX_SHARED_MUTEX='Local\\MXMaster3SHotkeys.SingleInstance'
+
+
+def default_mx_settings():
+    return {'enabled':False,'native_inverted':False,'bindings':[
+        {'button':button,'target':target,'enabled':True}
+        for button,target in zip(MX_BUTTONS,MX_TARGETS)]}
+
+
+def validate_mx_settings(value):
+    if not isinstance(value,dict) or any(type(value.get(k)) is not bool for k in ('enabled','native_inverted')):
+        raise ValueError('Invalid mouse settings')
+    rows=value.get('bindings')
+    if not isinstance(rows,list) or len(rows)!=3:raise ValueError('Three mouse buttons are required')
+    clean=[];seen=set()
+    for row in rows:
+        if not isinstance(row,dict):raise ValueError('Invalid mouse mapping')
+        button,target,enabled=row.get('button'),row.get('target'),row.get('enabled')
+        if not isinstance(button,str) or button not in MX_BUTTONS or button in seen:
+            raise ValueError('Each mouse button must be unique')
+        if not isinstance(target,str) or target not in MX_TARGETS or type(enabled) is not bool:
+            raise ValueError('Invalid mouse action')
+        clean.append({'button':button,'target':target,'enabled':enabled});seen.add(button)
+    return {'enabled':value['enabled'],'native_inverted':value['native_inverted'],'bindings':clean}
+
+
+def read_mx_settings(config):
+    if not config.has_section('mx_mouse'):return default_mx_settings()
+    return validate_mx_settings({
+        'enabled':config.getboolean('mx_mouse','enabled',fallback=False),
+        'native_inverted':config.getboolean('mx_mouse','native_inverted',fallback=False),
+        'bindings':json.loads(config.get('mx_mouse','bindings',fallback=json.dumps(default_mx_settings()['bindings'])))})
+
+
+def write_mx_settings(config,value):
+    clean=validate_mx_settings(value)
+    if not config.has_section('mx_mouse'):config.add_section('mx_mouse')
+    for key in ('enabled','native_inverted'):config.set('mx_mouse',key,str(clean[key]).lower())
+    config.set('mx_mouse','bindings',json.dumps(clean['bindings'],ensure_ascii=True))
+
+
+class MXButtonRouter:
+    """Capture complete physical clicks; modified/injected clicks pass through."""
+    def __init__(self,settings):
+        clean=validate_mx_settings(settings)
+        self.mapping={MX_BUTTONS.index(row['button']):row['target'] for row in clean['bindings']
+                      if clean['enabled'] and row['enabled']}
+        self.captured={};self.accepting=True
+
+    def event(self,button,down,foreground,modifiers=False,injected=False):
+        if injected:return False,None
+        if button in self.captured:
+            if down:return True,None
+            target,original=self.captured.pop(button)
+            action=(target,original) if (self.accepting and not modifiers and original and foreground==original) else None
+            return True,action
+        if not down or not self.accepting or modifiers or not foreground or button not in self.mapping:
+            return False,None
+        self.captured[button]=(self.mapping[button],foreground)
+        return True,None
+
+
+class WinMouseAPI(WinInputAPI):
+    def __init__(self):
+        super().__init__();w=self.w
+        class MouseHookData(ctypes.Structure):
+            _fields_=[('pt',w.POINT),('mouseData',w.DWORD),('flags',w.DWORD),
+                      ('time',w.DWORD),('dwExtraInfo',ctypes.c_size_t)]
+        self.MouseHookData=MouseHookData
+        self.user.FindWindowW.argtypes=[w.LPCWSTR,w.LPCWSTR];self.user.FindWindowW.restype=w.HWND
+
+    def foreground_token(self):
+        # No caption/process lookup on the input callback. Epoch detects away/back.
+        return int(self.user.GetForegroundWindow() or 0),self.epoch
+
+    def options_running(self):
+        w=self.w
+        class ProcessEntry(ctypes.Structure):
+            _fields_=[('size',w.DWORD),('usage',w.DWORD),('pid',w.DWORD),('heap',ctypes.c_size_t),
+                      ('module',w.DWORD),('threads',w.DWORD),('parent',w.DWORD),('priority',w.LONG),
+                      ('flags',w.DWORD),('exe',w.WCHAR*260)]
+        kernel=self.kernel
+        for name,args,result in (
+            ('CreateToolhelp32Snapshot',[w.DWORD,w.DWORD],w.HANDLE),
+            ('Process32FirstW',[w.HANDLE,ctypes.POINTER(ProcessEntry)],w.BOOL),
+            ('Process32NextW',[w.HANDLE,ctypes.POINTER(ProcessEntry)],w.BOOL)):
+            fn=getattr(kernel,name);fn.argtypes=args;fn.restype=result
+        snapshot=kernel.CreateToolhelp32Snapshot(2,0)
+        if snapshot==ctypes.c_void_p(-1).value:raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            entry=ProcessEntry();entry.size=ctypes.sizeof(entry)
+            present=kernel.Process32FirstW(snapshot,ctypes.byref(entry))
+            if not present:raise ctypes.WinError(ctypes.get_last_error())
+            while present:
+                if entry.exe.casefold() in ('logioptionsplus_agent.exe','logioptionsplus_app.exe'):return True
+                present=kernel.Process32NextW(snapshot,ctypes.byref(entry))
+            if ctypes.get_last_error()!=18:raise ctypes.WinError(ctypes.get_last_error())
+            return False
+        finally:kernel.CloseHandle(snapshot)
+
+
+class MXMouseService:
+    """One session controller, independent button/wheel status and no Tk in workers."""
+    def __init__(self):
+        self.button_state='off';self.wheel_state='off';self.error_code=0
+        self._stop=threading.Event();self._thread=None;self._sender=None;self._native=None
+        self._api=None;self._thread_id=0;self._router=None;self._gate=threading.RLock()
+        self._queue=queue.Queue(maxsize=8);self._wake=threading.Event()
+
+    def start(self,settings,backup,*,restore=False):
+        clean=validate_mx_settings(settings);self.stop()
+        if any(t and t.is_alive() for t in (self._thread,self._sender,self._native)):
+            self.button_state=self.wheel_state='stopping';return
+        self.button_state=self.wheel_state='off';self.error_code=0
+        buttons=clean['enabled'] and any(r['enabled'] for r in clean['bindings'])
+        if clean['enabled'] and not buttons:self.button_state='no-mappings'
+        if not (buttons or clean['native_inverted'] or restore):return
+        if os.name!='nt':self.button_state=self.wheel_state='windows-only';return
+        self._stop=threading.Event();self._wake=threading.Event();self._queue=queue.Queue(maxsize=8)
+        self._router=MXButtonRouter(clean);self._backup=Path(backup);self._settings=clean;self._restore=restore
+        self.button_state='starting' if buttons else 'off'
+        self.wheel_state='starting' if clean['native_inverted'] or restore else 'off'
+        try:
+            self._thread=threading.Thread(target=self._run,name='PFC-MX-hook',daemon=True);self._thread.start()
+        except (RuntimeError,OSError):self.button_state=self.wheel_state='hook-error';self._stop.set()
+
+    def stop(self):
+        with self._gate:
+            self._stop.set();self._wake.set()
+            if self._router:self._router.accepting=False
+        if self._api and self._thread_id:self._api.user.PostThreadMessageW(self._thread_id,0x12,0,0)
+        # One bounded total wait, not one full delay per worker.
+        deadline=time.monotonic()+.8
+        for thread in (self._thread,self._sender,self._native):
+            if thread and thread.ident is not None and thread is not threading.current_thread():
+                thread.join(timeout=max(0,deadline-time.monotonic()))
+        if any(t and t.is_alive() for t in (self._thread,self._sender,self._native)):
+            self.button_state=self.wheel_state='stopping'
+        else:self.button_state=self.wheel_state='off'
+
+    def retry(self):self._wake.set()
+
+    def _callback(self,code,message,pointer):
+        api=self._api
+        try:
+            if code==0 and message in (0x207,0x208,0x20b,0x20c):
+                data=ctypes.cast(pointer,ctypes.POINTER(api.MouseHookData)).contents
+                if not data.flags&1:
+                    button=0 if message in (0x207,0x208) else (data.mouseData>>16)&0xffff
+                    token=api.foreground_token();token=token if token[0] else None
+                    swallow,action=self._router.event(button,message in (0x207,0x20b),token,api.modifiers_down())
+                    if action:
+                        try:self._queue.put_nowait((time.monotonic(),action))
+                        except queue.Full:self.button_state='overload';self._router.accepting=False
+                    if swallow:return 1
+        except Exception:
+            self.button_state='hook-error';self._router.accepting=False
+        # Wheel, movement, injected events, left/right buttons pass untouched.
+        return api.user.CallNextHookEx(None,code,message,pointer)
+
+    def _send(self):
+        while not self._stop.is_set():
+            try:created,(target,foreground)=self._queue.get(timeout=.05)
+            except queue.Empty:continue
+            try:
+                with self._gate:
+                    if (not self._stop.is_set() and self.button_state=='on' and time.monotonic()-created<.25
+                            and not self._api.modifiers_down() and self._api.foreground_token()==foreground):
+                        self._api.send_keys(MX_TARGETS[target],0x5046434d)
+            except Exception as exc:
+                self.error_code=int(getattr(exc,'winerror',None) or getattr(exc,'errno',0) or 0)
+                self.button_state='send-error';self._router.accepting=False
+
+    def _native_attempt(self):
+        if self._api.options_running():return 'options-conflict'
+        self._backup.parent.mkdir(parents=True,exist_ok=True)
+        mode='--restore' if self._restore else '--native-inverted'
+        child=subprocess.Popen([sys.executable,'-c',MX_NATIVE_WORKER,mode,'--backup',str(self._backup)],
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        deadline=time.monotonic()+12
+        try:
+            while child.poll() is None:
+                if self._stop.wait(.05):return 'off'
+                if time.monotonic()>=deadline:return 'timeout'
+            return {0:'restored' if self._restore else 'native-on',75:'waiting',
+                    76:'unsupported',77:'backup-error',78:'readback-error'}.get(child.returncode,'device-error')
+        finally:
+            if child.poll() is None:
+                child.kill()
+                try:child.wait(timeout=.5)
+                except subprocess.TimeoutExpired:pass
+
+    def _maintain_native(self):
+        delay=0;failures=0
+        while not self._stop.is_set():
+            self._wake.wait(delay);self._wake.clear()
+            if self._stop.is_set():break
+            try:self.wheel_state=self._native_attempt()
+            except (OSError,ValueError):self.wheel_state='device-error'
+            if self.wheel_state in ('waiting','timeout'):
+                delay=(2,5,10,30,60)[min(failures,4)];failures+=1
+            elif self.wheel_state=='native-on':delay=60;failures=0
+            else:delay=None  # Explicit Retry for conflicts/unsupported/restore.
+
+    def _run(self):
+        hook=focus_hook=mutex=None
+        try:
+            api=self._api=WinMouseAPI();msg=api.w.MSG()
+            api.user.PeekMessageW(ctypes.byref(msg),None,0,0,0)
+            self._thread_id=api.kernel.GetCurrentThreadId()
+            ctypes.set_last_error(0);mutex=api.kernel.CreateMutexW(None,False,MX_SHARED_MUTEX)
+            if not mutex:raise ctypes.WinError(ctypes.get_last_error())
+            # Existence, rather than ownership, also excludes the legacy utility.
+            if ctypes.get_last_error()==183:
+                self.button_state=self.wheel_state='another-controller';return
+            if api.options_running():self.button_state=self.wheel_state='options-conflict';return
+            if self._stop.is_set():return
+            if self.button_state=='starting':
+                self._focus_proc=api.focus_type(lambda *_args:setattr(api,'epoch',api.epoch+1))
+                focus_hook=api.user.SetWinEventHook(3,3,None,self._focus_proc,0,0,0)
+                if not focus_hook:raise ctypes.WinError(ctypes.get_last_error())
+                self._hook_proc=api.proc_type(self._callback)
+                hook=api.user.SetWindowsHookExW(14,self._hook_proc,api.kernel.GetModuleHandleW(None),0)
+                if not hook:raise ctypes.WinError(ctypes.get_last_error())
+                self.button_state='on'
+                self._sender=threading.Thread(target=self._send,name='PFC-MX-send',daemon=True);self._sender.start()
+            if self.wheel_state=='starting':
+                self._native=threading.Thread(target=self._maintain_native,name='PFC-MX-native',daemon=True);self._native.start()
+            while not self._stop.is_set():
+                result=api.user.GetMessageW(ctypes.byref(msg),None,0,0)
+                if not result:break
+                if result==-1:raise ctypes.WinError(ctypes.get_last_error())
+                api.user.TranslateMessage(ctypes.byref(msg));api.user.DispatchMessageW(ctypes.byref(msg))
+        except Exception as exc:
+            self.error_code=int(getattr(exc,'winerror',None) or getattr(exc,'errno',0) or 0)
+            self.button_state=self.wheel_state='hook-error'
+        finally:
+            self._stop.set();self._wake.set()
+            if self._router:self._router.accepting=False
+            if hook:self._api.user.UnhookWindowsHookEx(hook)
+            if focus_hook:self._api.user.UnhookWinEvent(focus_hook)
+            # Retain the session exclusion until a device worker is fully gone.
+            if self._native and self._native.ident is not None:self._native.join()
+            if self._sender and self._sender.ident is not None:self._sender.join()
+            if mutex:self._api.kernel.CloseHandle(mutex)
+            self._thread_id=0
+            if self.button_state in ('on','starting','stopping'):self.button_state='off'
+            if self.wheel_state in ('starting','stopping'):self.wheel_state='off'
+
+
+# Source: pycommander/mxsettings.py
+"""Compact mouse controls, independent hardware state, explicit persistent writes."""
+import os
+import tkinter as tk
+from tkinter import ttk,messagebox
+
+
+
+
+
+
+
+
+MX_STATUS_TEXT={
+    'off':'Off','starting':'Starting…','on':'On · all mice','native-on':'Native inversion verified',
+    'restored':'Original wheel settings restored','windows-only':'Windows only','stopping':'Stopping…',
+    'waiting':'Waiting for Bolt receiver · slot 5','timeout':'Receiver timed out · retrying',
+    'another-controller':'Exit the standalone mouse utility or other PFC instance',
+    'options-conflict':'Exit Options+ and its agent, then Retry',
+    'unsupported':'Unsupported or ambiguous receiver/device · no change',
+    'backup-error':'Original settings unavailable or mismatched · no change',
+    'readback-error':'Wheel readback failed · inspect and restore',
+    'device-error':'Device operation failed · inspect and Retry',
+    'hook-error':'Unavailable · mouse hook failed','send-error':'Paused · shortcut input failed',
+    'overload':'Paused · input queue full','invalid':'Off · invalid saved mappings',
+    'no-mappings':'No enabled mappings',
+}
+
+
+class MXMouseDialog(tk.Toplevel):
+    def __init__(self,app,parent=None):
+        super().__init__(parent or app);self.withdraw();self.app=app;self.owner=parent or app
+        self.title(tr('MX Master 3S controls'));self.transient(self.owner);self._closing=False;self._poll_job=None
+        try:settings=read_mx_settings(app.config_data)
+        except (ValueError,TypeError):settings=default_mx_settings()
+        self.original=settings;self.rows=[];self.notes=[]
+        self.enabled=tk.BooleanVar(self,value=settings['enabled']);self.native=tk.BooleanVar(self,value=settings['native_inverted'])
+        self.button_status=tk.StringVar(self);self.wheel_status=tk.StringVar(self);self.draft_status=tk.StringVar(self)
+        frame=ttk.Frame(self,padding=10);frame.pack(fill='both',expand=True)
+        footer=ttk.Frame(frame);footer.pack(side='bottom',fill='x',pady=(8,0))
+        self.draft_label=ttk.Label(footer,textvariable=self.draft_status);self.draft_label.pack(anchor='w')
+        actions=ttk.Frame(footer);actions.pack(fill='x',pady=(5,0))
+        commands=ttk.Frame(actions);utilities=ttk.Frame(actions)
+        ttk.Button(commands,text=tr('Cancel'),width=0,command=self.close).pack(side='right')
+        self.ok_button=ttk.Button(commands,text=tr('OK'),width=0,command=lambda:self.apply(True));self.ok_button.pack(side='right',padx=5)
+        self.apply_button=ttk.Button(commands,text=tr('Apply'),width=0,command=self.apply);self.apply_button.pack(side='right')
+        self.retry_button=ttk.Button(utilities,text=tr('Retry'),width=0,command=app._configure_mx_mouse);self.retry_button.pack(side='left')
+        self.details_button=ttk.Button(utilities,text=tr('Details…'),width=0,command=self.details);self.details_button.pack(side='left',padx=5)
+        def fit_actions(event):
+            commands.grid_forget();utilities.grid_forget()
+            compact=commands.winfo_reqwidth()+utilities.winfo_reqwidth()+10<=event.width
+            utilities.grid(row=0,column=0,sticky='w')
+            commands.grid(row=0 if compact else 1,column=1 if compact else 0,sticky='e',pady=(0 if compact else 5,0))
+            actions.columnconfigure(0,weight=1);actions.columnconfigure(1,weight=0)
+        actions.bind('<Configure>',fit_actions)
+        viewport=ttk.Frame(frame);viewport.pack(fill='both',expand=True);viewport.columnconfigure(0,weight=1);viewport.rowconfigure(0,weight=1)
+        self.canvas=tk.Canvas(viewport,highlightthickness=0,bg=app.palette['window']);self.canvas.grid(row=0,column=0,sticky='nsew')
+        scroll=ttk.Scrollbar(viewport,orient='vertical',command=self.canvas.yview);scroll.grid(row=0,column=1,sticky='ns')
+        self.canvas.configure(yscrollcommand=scroll.set)
+        self.body=ttk.Frame(self.canvas,padding=(0,0,8,0));self._body_id=self.canvas.create_window(0,0,window=self.body,anchor='nw')
+        self.body.bind('<Configure>',lambda _e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
+        self.canvas.bind('<Configure>',self._fit)
+        self.enable_control=ttk.Checkbutton(self.body,text=tr('Enable button shortcuts'),variable=self.enabled)
+        self.enable_control.pack(anchor='w');self._note(self.button_status,variable=True)
+        self._note('All mice · all apps · keep PFC running')
+        table=ttk.Frame(self.body);table.pack(fill='x',pady=(6,10));table.columnconfigure(2,weight=1)
+        for index,button in enumerate(MX_BUTTONS):
+            row=next(r for r in settings['bindings'] if r['button']==button)
+            on=tk.BooleanVar(self,value=row['enabled']);target=tk.StringVar(self,value=row['target'])
+            self.rows.append({'button':button,'enabled':on,'target':target})
+            ttk.Checkbutton(table,variable=on).grid(row=index,column=0,pady=5,sticky='w')
+            ttk.Label(table,text=tr({'Middle':'Middle click','Back':'Back button','Forward':'Forward button'}[button])).grid(row=index,column=1,padx=(4,10),sticky='w')
+            ttk.Combobox(table,textvariable=target,values=tuple(MX_TARGETS),state='readonly',width=12).grid(row=index,column=2,sticky='ew')
+        ttk.Separator(self.body).pack(fill='x',pady=6)
+        self.native_control=ttk.Checkbutton(self.body,text=tr('Maintain wheel inversion'),variable=self.native)
+        self.native_control.pack(anchor='w');self._note(self.wheel_status,variable=True)
+        self._note('MX Master 3S · Bolt slot 5 only · no Bluetooth')
+        self._note('Wheel settings stay on the mouse after PFC exits.')
+        self.restore_button=ttk.Button(self.body,text=tr('Restore original wheel settings…'),command=self.restore)
+        self.restore_button.pack(anchor='w',pady=(6,0))
+        for widget in (self.canvas,self.body,*self.notes):
+            widget.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-1 if e.delta>0 else 1,'units'))
+            widget.bind('<Button-4>',lambda _e:self.canvas.yview_scroll(-1,'units'))
+            widget.bind('<Button-5>',lambda _e:self.canvas.yview_scroll(1,'units'))
+        self.bind('<FocusIn>',self._reveal_focus,add='+')
+        for var in (self.enabled,self.native,*[v for r in self.rows for k,v in r.items() if k!='button']):
+            var.trace_add('write',self._changed)
+        self.protocol('WM_DELETE_WINDOW',self.close);self.bind('<Escape>',lambda _e:self.close());guard_dialog_keys(self)
+        area=popup_work_area(self.owner);width=min(720,area[2]-area[0]-40);height=min(630,area[3]-area[1]-64)
+        self.geometry(f'{max(360,width)}x{max(280,height)}');self.minsize(min(440,width),min(340,height))
+        self.deiconify();position_popup_in_work_area(self,self.owner,area)
+        self._visibility=WindowVisibilityGuard(self,fit_to_monitor=True,role='MX mouse controls')
+        self.grab_set();self.enable_control.focus_set();self._changed();self._poll()
+        if os.name!='nt':
+            for control in (self.enable_control,self.native_control,self.retry_button,self.restore_button):control.state(['disabled'])
+
+    def _note(self,text,variable=False):
+        label=ttk.Label(self.body,wraplength=620,**({'textvariable':text} if variable else {'text':tr(text)}))
+        label.pack(fill='x',pady=(4,0));self.notes.append(label)
+
+    def _fit(self,event):
+        self.canvas.itemconfigure(self._body_id,width=event.width)
+        for label in self.notes:label.configure(wraplength=max(140,event.width-12))
+
+    def _reveal_focus(self,event):
+        widget=event.widget
+        if not str(widget).startswith(str(self.body)+'.'):return
+        top=widget.winfo_rooty()-self.canvas.winfo_rooty()
+        if top<0 or top+widget.winfo_height()>self.canvas.winfo_height():
+            y=widget.winfo_rooty()-self.body.winfo_rooty()
+            self.canvas.yview_moveto(max(0,(y-10)/max(1,self.body.winfo_height())))
+
+    def value(self):
+        return {'enabled':self.enabled.get(),'native_inverted':self.native.get(),'bindings':[
+            {'button':r['button'],'target':r['target'].get(),'enabled':r['enabled'].get()} for r in self.rows]}
+
+    def _changed(self,*_args):
+        dirty=self.value()!=self.original
+        self.apply_button.state(['!disabled'] if dirty else ['disabled'])
+        self.draft_status.set(tr('Unsaved changes') if dirty else tr('No pending changes'))
+
+    def _poll(self):
+        if self._closing:return
+        service=self.app._mx_mouse
+        self.button_status.set(tr('Buttons')+': '+tr(MX_STATUS_TEXT.get(service.button_state,'Unavailable')))
+        wheel_text='Not maintained · device setting unchanged' if service.wheel_state=='off' else MX_STATUS_TEXT.get(service.wheel_state,'Unavailable')
+        self.wheel_status.set(tr('Thumb wheel')+': '+tr(wheel_text))
+        if os.name=='nt':self.restore_button.state(['!disabled'] if self.app._mx_backup.is_file() else ['disabled'])
+        self._poll_job=self.after(400,self._poll)
+
+    def details(self):
+        messagebox.showinfo(tr('MX Master 3S controls'),tr(
+            'Buttons apply to every mouse, not just MX Master. Release once to run; modified clicks keep their original behavior. Same privilege level required.')+'\n\n'+tr(
+            'Exit the standalone mouse utility and Options+ (including its agent) before enabling PFC controls. No programs are stopped automatically.')+'\n\n'+tr(
+            'Native wheel support is limited to one Bolt receiver, slot 5, and a verified MX Master 3S. Bluetooth and other slots are not changed. Vertical scrolling is untouched.')+'\n\n'+tr(
+            'Unchecking maintenance stops future wheel writes; it does not undo device settings. Restore uses the snapshot saved before the first PFC change, not factory defaults or an older utility backup.'),parent=self)
+
+    def apply(self,close=False):
+        value=validate_mx_settings(self.value())
+        if value==self.original:
+            if close:self.close()
+            return
+        if os.name!='nt' and (value['enabled'] or value['native_inverted']):return
+        if value['native_inverted'] and not self.original['native_inverted']:
+            if not messagebox.askyesno(tr('Native thumb wheel'),tr(
+                'Apply native inversion to Bolt slot 5? The setting stays on the mouse after PFC exits. PFC saves the current wheel settings first; Restore reverts to that snapshot.'),parent=self):return
+        try:self.app.set_mx_mouse(value)
+        except OSError:
+            messagebox.showerror(tr('MX Master 3S controls'),tr('Settings could not be saved.'),parent=self);return
+        self.original=value;self._changed()
+        if close:self.close()
+
+    def restore(self):
+        if self.value()!=self.original:
+            messagebox.showinfo(tr('MX Master 3S controls'),tr('Apply or cancel pending changes before restoring.'),parent=self);return
+        if not messagebox.askyesno(tr('Native thumb wheel'),tr('Stop maintenance and restore the saved original wheel settings on this receiver?'),parent=self):return
+        value=self.value();value['native_inverted']=False
+        try:self.app.set_mx_mouse(value,restore=True)
+        except OSError:
+            messagebox.showerror(tr('MX Master 3S controls'),tr('Settings could not be saved.'),parent=self);return
+        self.native.set(False);self.original=value;self._changed()
+
+    def close(self):
+        self.destroy()
+        try:
+            if self.owner is not self.app and self.owner.winfo_exists():self.owner.grab_set();self.owner.focus_set()
+        except tk.TclError:pass
+
+    def destroy(self):
+        if self._closing:return
+        self._closing=True
+        if self._poll_job is not None:self.after_cancel(self._poll_job);self._poll_job=None
+        guard=getattr(self,'_visibility',None)
+        if guard:guard.close()
+        super().destroy();release_owned_variables(self,'rows','enabled','native','button_status','wheel_status','draft_status')
 
 
 # Source: pycommander/settings.py
@@ -10720,6 +11462,8 @@ class SettingsDialog(tk.Toplevel):
             ttk.Separator(self.page).pack(fill='x',pady=8)
             ttk.Button(self.page,text=tr('Outlook hotkeys')+'…',style='Prefs.TButton',
                        command=lambda:self.app.show_outlook_hotkeys(parent=self)).pack(anchor='w',pady=4)
+            ttk.Button(self.page,text=tr('MX Master 3S controls')+'…',style='Prefs.TButton',
+                       command=lambda:self.app.show_mx_mouse(parent=self)).pack(anchor='w',pady=4)
         for label in self.wrap_labels:
             label.configure(wraplength=max(140,self.canvas.winfo_width()-36))
         self._changed()
@@ -43690,7 +44434,9 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-__version__ = "0.19.6"
+__version__ = "0.19.7"
+
+
 
 
 
@@ -43818,6 +44564,9 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = "2026/11/30"
 VERSION_HISTORY = (
+    ("v0.19.7", "2026/11/30", (
+        "Added: Opt-in mouse button shortcuts and native MX Master 3S thumb-wheel inversion with saved originals and readback verification.",
+    )),
     ("v0.19.6", "2026/11/30", (
         "Added: Optional foreground-only Outlook Quick Step key mappings, with editable shortcuts and release-once triggers.",
         "Added: Outlook hotkey settings, safe pass-through outside Outlook, pause-on-error diagnostics and automatic cleanup.",
@@ -46393,6 +47142,9 @@ class Commander(tk.Tk):
         self._outlook_poll_job=None
         self._outlook_reported_state=None
         self.outlook_hotkey_window=None
+        self._mx_mouse=MXMouseService();self.mx_mouse_window=None
+        self._mx_backup=self.debug_log.path.parent.parent/'mx-mouse'/'original-wheel.json'
+        self._mx_poll_job=None;self._mx_reported_state=None
         # Legacy debug settings no longer control automatic diagnostics.
         self.config_data.remove_section('debug')
         self.home_prefixes = discover_home_prefixes()
@@ -46689,6 +47441,7 @@ class Commander(tk.Tk):
         self._sync_auto_start(show_error=False)
         self._start_windows_tray()
         self._configure_outlook_hotkeys()
+        self._configure_mx_mouse()
         self._schedule_auto_refresh(250)
         self._schedule_clipboard_summary(250)
         self._schedule_auto_font_size(delay=300)
@@ -46738,6 +47491,43 @@ class Commander(tk.Tk):
         else:self.outlook_hotkey_window=OutlookHotkeyDialog(self,parent)
         return 'break'
 
+    def _configure_mx_mouse(self,*,restore=False):
+        if self._mx_poll_job is not None:self.after_cancel(self._mx_poll_job);self._mx_poll_job=None
+        try:self._mx_mouse.start(read_mx_settings(self.config_data),self._mx_backup,restore=restore)
+        except (ValueError,TypeError):
+            self._mx_mouse.stop();self._mx_mouse.button_state=self._mx_mouse.wheel_state='invalid'
+        self._poll_mx_mouse()
+
+    def _poll_mx_mouse(self):
+        self._mx_poll_job=None;service=self._mx_mouse
+        states=(service.button_state,service.wheel_state)
+        if states!=self._mx_reported_state:
+            self._mx_reported_state=states
+            abnormal=set(states)-{'off','on','native-on','restored','starting','windows-only','stopping','no-mappings'}
+            if abnormal:
+                self.debug_log.event('mouse.controls.unavailable',severity='WARNING',automatic=True,
+                    include_context=False,buttons=states[0],wheel=states[1],winerror=service.error_code)
+        if states not in (('off','off'),('no-mappings','off'),('windows-only','windows-only'),('invalid','invalid')):
+            self._mx_poll_job=self.after(500,self._poll_mx_mouse)
+
+    def set_mx_mouse(self,value,*,restore=False):
+        previous=dict(self.config_data.items('mx_mouse')) if self.config_data.has_section('mx_mouse') else None
+        write_mx_settings(self.config_data,value)
+        try:write_config_atomic(self.config_data,self.ini_path)
+        except OSError as exc:
+            self.config_data.remove_section('mx_mouse')
+            if previous is not None:self.config_data['mx_mouse']=previous
+            self.debug_log.event('mouse.controls.settings.failed',severity='WARNING',automatic=True,
+                include_context=False,errno=exc.errno,winerror=getattr(exc,'winerror',None))
+            raise
+        self._configure_mx_mouse(restore=restore)
+
+    def show_mx_mouse(self,parent=None):
+        self.header_popup.close_all();window=self.mx_mouse_window
+        if window is not None and window.winfo_exists():window.lift();window.focus_set()
+        else:self.mx_mouse_window=MXMouseDialog(self,parent)
+        return 'break'
+
     def show_vcs_actions(self):
         return self.vcs_actions.show()
 
@@ -46767,6 +47557,7 @@ class Commander(tk.Tk):
             ('Rename', 'Files', 'F2', 'rename multi 批次 改名 重命名', self.rename),
             ('Folder Space Analyzer', 'Tools', '', 'disk space 磁碟 磁盘 容量', self.show_space_analyzer),
             ('Outlook hotkeys', 'Tools', '', 'Outlook Quick Steps 快速步驟 快速步骤 快捷键 快捷鍵', self.show_outlook_hotkeys),
+            ('MX Master 3S controls', 'Tools', '', 'MX mouse 滑鼠 鼠标 thumb wheel 滾輪 滚轮', self.show_mx_mouse),
             ('Copy Paths', 'Files', 'F11', 'copy path 路徑 路径', self.copy_paths),
             ('Check Update', 'Help', '', 'update 更新 升級 升级', self.check_update),
             ('Help', 'Help', 'F1', 'help 幫助 帮助', self.show_help),
@@ -47016,6 +47807,8 @@ class Commander(tk.Tk):
     def _close_diagnostics(self,event):
         if event.widget is self:
             service=getattr(self,'_outlook_keys',None)
+            if service:service.stop()
+            service=getattr(self,'_mx_mouse',None)
             if service:service.stop()
             self._directory_reader.close()
             if self._ui_latency_job is not None:
@@ -47486,6 +48279,7 @@ class Commander(tk.Tk):
         tools.add_command(label=tr("Compare"), accelerator="F9", command=self.compare_selected)
         tools.add_command(label=tr("Folder Space Analyzer"), command=self.show_space_analyzer)
         tools.add_command(label=tr('Outlook hotkeys')+'…',command=self.show_outlook_hotkeys)
+        tools.add_command(label=tr('MX Master 3S controls')+'…',command=self.show_mx_mouse)
         tools.add_separator()
         tools.add_command(label=tr('PFC Settings')+'…', command=self.show_settings)
         tools.add_command(label=tr('Command search')+'…', accelerator='Ctrl+Shift+P', command=self.show_command_palette)

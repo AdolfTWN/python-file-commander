@@ -553,6 +553,8 @@ class SettingsDialog(tk.Toplevel):
             ttk.Separator(self.page).pack(fill='x',pady=8)
             ttk.Button(self.page,text=tr('Outlook hotkeys')+'…',style='Prefs.TButton',
                        command=lambda:self.app.show_outlook_hotkeys(parent=self)).pack(anchor='w',pady=4)
+            ttk.Button(self.page,text=tr('MX Master 3S controls')+'…',style='Prefs.TButton',
+                       command=lambda:self.app.show_mx_mouse(parent=self)).pack(anchor='w',pady=4)
         for label in self.wrap_labels:
             label.configure(wraplength=max(140,self.canvas.winfo_width()-36))
         self._changed()

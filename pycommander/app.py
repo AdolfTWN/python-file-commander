@@ -60,6 +60,8 @@ from .windowplacement import WindowVisibilityGuard, popup_work_area
 from .settings import SettingsDialog, SETTINGS_CATEGORIES, preference_specs, refresh_control_styles
 from .outlookkeys import OutlookKeyService, read_outlook_settings, write_outlook_settings
 from .outlooksettings import OutlookHotkeyDialog
+from .mxmouse import MXMouseService, read_mx_settings, write_mx_settings
+from .mxsettings import MXMouseDialog
 from .dialogs import install_scaled_messageboxes, release_owned_variables, release_owned_images
 from .debuglog import DiagnosticLog, diagnostic_records, diagnostic_incidents, diagnostic_summary
 from .latency import UiLatencyMonitor, latency_action, latency_call, latency_user_wait, latency_responsive_wait
@@ -150,6 +152,9 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = datetime.now().strftime("%Y/%m/%d")
 VERSION_HISTORY = (
+    ("v0.19.7", "2026/11/30", (
+        "Added: Opt-in mouse button shortcuts and native MX Master 3S thumb-wheel inversion with saved originals and readback verification.",
+    )),
     ("v0.19.6", "2026/11/30", (
         "Added: Optional foreground-only Outlook Quick Step key mappings, with editable shortcuts and release-once triggers.",
         "Added: Outlook hotkey settings, safe pass-through outside Outlook, pause-on-error diagnostics and automatic cleanup.",
@@ -2725,6 +2730,9 @@ class Commander(tk.Tk):
         self._outlook_poll_job=None
         self._outlook_reported_state=None
         self.outlook_hotkey_window=None
+        self._mx_mouse=MXMouseService();self.mx_mouse_window=None
+        self._mx_backup=self.debug_log.path.parent.parent/'mx-mouse'/'original-wheel.json'
+        self._mx_poll_job=None;self._mx_reported_state=None
         # Legacy debug settings no longer control automatic diagnostics.
         self.config_data.remove_section('debug')
         self.home_prefixes = discover_home_prefixes()
@@ -3021,6 +3029,7 @@ class Commander(tk.Tk):
         self._sync_auto_start(show_error=False)
         self._start_windows_tray()
         self._configure_outlook_hotkeys()
+        self._configure_mx_mouse()
         self._schedule_auto_refresh(250)
         self._schedule_clipboard_summary(250)
         self._schedule_auto_font_size(delay=300)
@@ -3070,6 +3079,43 @@ class Commander(tk.Tk):
         else:self.outlook_hotkey_window=OutlookHotkeyDialog(self,parent)
         return 'break'
 
+    def _configure_mx_mouse(self,*,restore=False):
+        if self._mx_poll_job is not None:self.after_cancel(self._mx_poll_job);self._mx_poll_job=None
+        try:self._mx_mouse.start(read_mx_settings(self.config_data),self._mx_backup,restore=restore)
+        except (ValueError,TypeError):
+            self._mx_mouse.stop();self._mx_mouse.button_state=self._mx_mouse.wheel_state='invalid'
+        self._poll_mx_mouse()
+
+    def _poll_mx_mouse(self):
+        self._mx_poll_job=None;service=self._mx_mouse
+        states=(service.button_state,service.wheel_state)
+        if states!=self._mx_reported_state:
+            self._mx_reported_state=states
+            abnormal=set(states)-{'off','on','native-on','restored','starting','windows-only','stopping','no-mappings'}
+            if abnormal:
+                self.debug_log.event('mouse.controls.unavailable',severity='WARNING',automatic=True,
+                    include_context=False,buttons=states[0],wheel=states[1],winerror=service.error_code)
+        if states not in (('off','off'),('no-mappings','off'),('windows-only','windows-only'),('invalid','invalid')):
+            self._mx_poll_job=self.after(500,self._poll_mx_mouse)
+
+    def set_mx_mouse(self,value,*,restore=False):
+        previous=dict(self.config_data.items('mx_mouse')) if self.config_data.has_section('mx_mouse') else None
+        write_mx_settings(self.config_data,value)
+        try:write_config_atomic(self.config_data,self.ini_path)
+        except OSError as exc:
+            self.config_data.remove_section('mx_mouse')
+            if previous is not None:self.config_data['mx_mouse']=previous
+            self.debug_log.event('mouse.controls.settings.failed',severity='WARNING',automatic=True,
+                include_context=False,errno=exc.errno,winerror=getattr(exc,'winerror',None))
+            raise
+        self._configure_mx_mouse(restore=restore)
+
+    def show_mx_mouse(self,parent=None):
+        self.header_popup.close_all();window=self.mx_mouse_window
+        if window is not None and window.winfo_exists():window.lift();window.focus_set()
+        else:self.mx_mouse_window=MXMouseDialog(self,parent)
+        return 'break'
+
     def show_vcs_actions(self):
         return self.vcs_actions.show()
 
@@ -3099,6 +3145,7 @@ class Commander(tk.Tk):
             ('Rename', 'Files', 'F2', 'rename multi 批次 改名 重命名', self.rename),
             ('Folder Space Analyzer', 'Tools', '', 'disk space 磁碟 磁盘 容量', self.show_space_analyzer),
             ('Outlook hotkeys', 'Tools', '', 'Outlook Quick Steps 快速步驟 快速步骤 快捷键 快捷鍵', self.show_outlook_hotkeys),
+            ('MX Master 3S controls', 'Tools', '', 'MX mouse 滑鼠 鼠标 thumb wheel 滾輪 滚轮', self.show_mx_mouse),
             ('Copy Paths', 'Files', 'F11', 'copy path 路徑 路径', self.copy_paths),
             ('Check Update', 'Help', '', 'update 更新 升級 升级', self.check_update),
             ('Help', 'Help', 'F1', 'help 幫助 帮助', self.show_help),
@@ -3348,6 +3395,8 @@ class Commander(tk.Tk):
     def _close_diagnostics(self,event):
         if event.widget is self:
             service=getattr(self,'_outlook_keys',None)
+            if service:service.stop()
+            service=getattr(self,'_mx_mouse',None)
             if service:service.stop()
             self._directory_reader.close()
             if self._ui_latency_job is not None:
@@ -3818,6 +3867,7 @@ class Commander(tk.Tk):
         tools.add_command(label=tr("Compare"), accelerator="F9", command=self.compare_selected)
         tools.add_command(label=tr("Folder Space Analyzer"), command=self.show_space_analyzer)
         tools.add_command(label=tr('Outlook hotkeys')+'…',command=self.show_outlook_hotkeys)
+        tools.add_command(label=tr('MX Master 3S controls')+'…',command=self.show_mx_mouse)
         tools.add_separator()
         tools.add_command(label=tr('PFC Settings')+'…', command=self.show_settings)
         tools.add_command(label=tr('Command search')+'…', accelerator='Ctrl+Shift+P', command=self.show_command_palette)

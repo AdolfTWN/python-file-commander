@@ -89,6 +89,12 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    if row.get('event')=='mouse.controls.unavailable':
+        lines.append('Mouse buttons: '+str(row.get('buttons','unknown')))
+        lines.append('Native thumb wheel: '+str(row.get('wheel','unknown')))
+        lines.append('Review Tools > MX Master 3S controls. Settings remain on the mouse until restored.')
+    if row.get('event')=='mouse.controls.settings.failed':
+        lines.append('Mouse settings were not saved; previous settings remain unchanged.')
     if row.get('event')=='outlook.hotkeys.unavailable':
         lines.append('Outlook hotkeys: '+str(row.get('reason','unknown')))
         lines.append('Mappings are paused or unavailable. Review Tools > Outlook hotkeys.')

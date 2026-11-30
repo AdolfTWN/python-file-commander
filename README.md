@@ -1,6 +1,12 @@
 # Python File Commander
 
-Current code: **v0.19.6** — optional Windows Outlook hotkeys map bare F1/F2/F3
+Current code: **v0.19.7** — optional mouse controls in **Tools > MX Master 3S controls**:
+middle → Ctrl+W, back → Esc, forward → Right Arrow (editable, applies to all mice).
+Native thumb-wheel inversion is separate and limited to Bolt slot 5, with original
+settings saved before writes and readback verification. Both features start off.
+See [scope, recovery and hardware-validation limits](docs/mx-mouse.md).
+
+Since **v0.19.6**, optional Windows Outlook hotkeys map bare F1/F2/F3
 and the physical key below Esc to Quick Step shortcuts only in a foreground
 desktop Outlook window. Configure them in **Tools > Outlook hotkeys** (off by
 default). F4 is included but disabled by default. PFC must remain running;

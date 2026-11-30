@@ -113,7 +113,7 @@ class OutlookKeyRouter:
         return True,None
 
 
-class WinOutlookAPI:
+class WinInputAPI:
     """Pointer-width-correct Windows API surface; no process injection or DLLs."""
     def __init__(self):
         from ctypes import wintypes as w
@@ -164,6 +164,28 @@ class WinOutlookAPI:
         for lib,name,args,result in signatures:
             function=getattr(lib,name);function.argtypes=args;function.restype=result
 
+    def modifiers_down(self):
+        return any(self.user.GetAsyncKeyState(key)&0x8000 for key in OUTLOOK_MODIFIERS)
+
+    def send_keys(self,keys,marker):
+        events=(self.Input*(2*len(keys)))()
+        for event,(key,up) in zip(events,[(k,False) for k in keys]+[(k,True) for k in reversed(keys)]):
+            event.type=1;event.ki.wVk=key;event.ki.dwFlags=2 if up else 0
+            event.ki.dwExtraInfo=marker
+        count=len(events)
+        sent=self.user.SendInput(count,events,ctypes.sizeof(self.Input))
+        if sent!=count:
+            # Never replay ambiguous input. Release only keys we might have
+            # inserted, in reverse order, if any part of the batch was sent.
+            if sent:
+                releases=(self.Input*len(keys))()
+                for event,key in zip(releases,reversed(keys)):
+                    event.type=1;event.ki.wVk=key;event.ki.dwFlags=2;event.ki.dwExtraInfo=marker
+                self.user.SendInput(len(keys),releases,ctypes.sizeof(self.Input))
+            raise OSError(ctypes.get_last_error(),'Shortcut input was not fully delivered')
+
+
+class WinOutlookAPI(WinInputAPI):
     def foreground(self):
         epoch=self.epoch
         hwnd=self.user.GetForegroundWindow()
@@ -182,24 +204,8 @@ class WinOutlookAPI:
             return result if self.user.GetForegroundWindow()==hwnd and self.epoch==epoch else None
         finally:self.kernel.CloseHandle(handle)
 
-    def modifiers_down(self):
-        return any(self.user.GetAsyncKeyState(key)&0x8000 for key in OUTLOOK_MODIFIERS)
-
     def chord(self,target):
-        keys=(0x11,0x10,ord(target[-1]));events=(self.Input*6)()
-        for event,(key,up) in zip(events,[(k,False) for k in keys]+[(k,True) for k in reversed(keys)]):
-            event.type=1;event.ki.wVk=key;event.ki.dwFlags=2 if up else 0
-            event.ki.dwExtraInfo=0x5046434f
-        sent=self.user.SendInput(6,events,ctypes.sizeof(self.Input))
-        if sent!=6:
-            # Do not replay an ambiguous chord. Release only our possibly
-            # inserted keys; never synthesize the swallowed F-key as fallback.
-            if sent:
-                releases=(self.Input*3)()
-                for event,key in zip(releases,reversed(keys)):
-                    event.type=1;event.ki.wVk=key;event.ki.dwFlags=2;event.ki.dwExtraInfo=0x5046434f
-                self.user.SendInput(3,releases,ctypes.sizeof(self.Input))
-            raise OSError(ctypes.get_last_error(),'Outlook shortcut input was not fully delivered')
+        self.send_keys((0x11,0x10,ord(target[-1])),0x5046434f)
 
 
 class OutlookKeyService:
