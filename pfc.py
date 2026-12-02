@@ -6144,12 +6144,12 @@ def read_cloud_batch_isolated(paths,stop,worker=CLOUD_STATUS_WORKER):
     deadline=time.monotonic()+12;payload=json.dumps(paths).encode('utf-8')
     try:
         while not stop.is_set():
-            if time.monotonic()>=deadline:return {},{'reason':'timeout','phase':'shell-properties'}
+            if time.monotonic()>=deadline:return dict.fromkeys(paths),{'reason':'timeout','phase':'shell-properties'}
             try:
                 output,_=child.communicate(input=payload,timeout=.2);break
             except subprocess.TimeoutExpired:payload=None
-        else:return {},{'reason':'cancelled','phase':'shell-properties'}
-        if child.returncode:return {},{'reason':'helper-exited','phase':'shell-properties','exit_code':child.returncode}
+        else:return dict.fromkeys(paths),{'reason':'cancelled','phase':'shell-properties'}
+        if child.returncode:return dict.fromkeys(paths),{'reason':'helper-exited','phase':'shell-properties','exit_code':child.returncode}
         if len(output)>4096:raise ValueError('Invalid metadata result')
         values=json.loads(output)
         if not isinstance(values,list) or len(values)!=len(paths) or any(v is not None and v not in CLOUD_LABELS for v in values):
@@ -6310,7 +6310,7 @@ class CloudStatusCache:
             try:
                 if os.name=='nt' and self.reader is read_cloud_status:
                     try:result=read_cloud_batch_isolated(selected,self._stop)
-                    except (OSError,ValueError):result=({},dict(reason='worker-error',phase='shell-properties'))
+                    except (OSError,ValueError):result=(dict.fromkeys(selected),dict(reason='worker-error',phase='shell-properties'))
                     self.results.put(result);return
                 if os.name == 'nt':
                     initialized = ctypes.windll.ole32.CoInitializeEx(None, 2) >= 0
@@ -8275,7 +8275,7 @@ def diagnostic_summary(row):
         lines.append('Action: Read OneDrive overlay metadata · isolated Shell property helper')
         lines.append('Phase: '+str(row.get('phase','shell-properties'))+' · '+str(row.get('reason','unknown')))
         if row.get('exit_code') is not None:lines.append('Helper exit: 0x%08X'%(row['exit_code']&0xffffffff))
-        lines.append('Cloud state is unknown; PFC remains running. No document contents were read.')
+        lines.append('Cloud state is unknown; PFC remains running. No document contents requested by PFC.')
     if row.get('event')=='mouse.controls.unavailable':
         lines.append('Mouse buttons: '+str(row.get('buttons','unknown')))
         lines.append('Native thumb wheel: '+str(row.get('wheel','unknown')))
@@ -50527,6 +50527,10 @@ class Commander(tk.Tk):
                 width=max(font.measure(str(value)) for value in samples)+24
                 table.column(column,width=width,minwidth=width,stretch=False)
         table.bind('<Configure>',size_columns,add='+')
+        def reveal_selection():
+            selected=table.selection()
+            if selected:table.see(selected[0])
+        table.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-selected-row',reveal_selection),add='+')
         size_columns()
         listing.grid_propagate(False)
         listing.rowconfigure(0,weight=1); listing.columnconfigure(0,weight=1)

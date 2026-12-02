@@ -18,14 +18,15 @@ class CloudStatusTests(unittest.TestCase):
             worker='import json,sys; paths=json.loads(sys.stdin.readline()); print(json.dumps([None]*len(paths)))')
         self.assertEqual(values,{'PRIVATE.docx':None});self.assertIsNone(error)
         values,error=read_cloud_batch_isolated(['PRIVATE.docx'],stop,worker='import os; os._exit(19)')
-        self.assertEqual(values,{});self.assertEqual(error['exit_code'],19)
+        self.assertEqual(values,{'PRIVATE.docx':None});self.assertEqual(error['exit_code'],19)
         self.assertNotIn('PRIVATE',str(error))
 
     def test_failed_metadata_is_unknown_and_callback_is_on_poll_thread(self):
         seen=[];cache=CloudStatusCache(['/cloud'],lambda p:None)
         cache._last_candidates=('/cloud/file.docx',);cache.busy=True
         cache.on_error=lambda value:seen.append((threading.current_thread().name,value))
-        cache.results.put(({},dict(reason='helper-exited',phase='shell-properties',exit_code=19)))
+        cache.values['/cloud/file.docx']='available'
+        cache.results.put(({'/cloud/file.docx':None},dict(reason='helper-exited',phase='shell-properties',exit_code=19)))
         cache.poll(['/cloud/file.docx'])
         self.assertFalse(cache.busy);self.assertIsNone(cache.get('/cloud/file.docx'))
         self.assertGreater(cache.due,time.monotonic()+20)

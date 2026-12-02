@@ -5769,6 +5769,10 @@ class Commander(tk.Tk):
                 width=max(font.measure(str(value)) for value in samples)+24
                 table.column(column,width=width,minwidth=width,stretch=False)
         table.bind('<Configure>',size_columns,add='+')
+        def reveal_selection():
+            selected=table.selection()
+            if selected:table.see(selected[0])
+        table.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-selected-row',reveal_selection),add='+')
         size_columns()
         listing.grid_propagate(False)
         listing.rowconfigure(0,weight=1); listing.columnconfigure(0,weight=1)

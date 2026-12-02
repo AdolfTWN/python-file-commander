@@ -166,6 +166,8 @@ time.sleep(10)
             # Balanced photo state after the independent real-drag assertion.
             split.sash_place(0,0,round(split.winfo_height()*.45))
             split.event_generate('<ButtonRelease-1>',x=x,y=split.sash_coord(0)[1]);pump(app,.15)
+            selected_box=table.bbox(selected)
+            assert selected_box and selected_box[1]+selected_box[3]<=table.winfo_height(),'Selected cause scrolled outside the resized list'
             snapshot(win,'open-diagnostics-150' if scale==1.5 else 'open-diagnostics-200')
             ratio=split.sash_coord(0)[1]/split.winfo_height();win.destroy()
             app.show_debug_log();pump(app,.25)

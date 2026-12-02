@@ -111,7 +111,7 @@ def diagnostic_summary(row):
         lines.append('Action: Read OneDrive overlay metadata · isolated Shell property helper')
         lines.append('Phase: '+str(row.get('phase','shell-properties'))+' · '+str(row.get('reason','unknown')))
         if row.get('exit_code') is not None:lines.append('Helper exit: 0x%08X'%(row['exit_code']&0xffffffff))
-        lines.append('Cloud state is unknown; PFC remains running. No document contents were read.')
+        lines.append('Cloud state is unknown; PFC remains running. No document contents requested by PFC.')
     if row.get('event')=='mouse.controls.unavailable':
         lines.append('Mouse buttons: '+str(row.get('buttons','unknown')))
         lines.append('Native thumb wheel: '+str(row.get('wheel','unknown')))

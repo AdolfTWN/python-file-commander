@@ -42,12 +42,12 @@ def read_cloud_batch_isolated(paths,stop,worker=CLOUD_STATUS_WORKER):
     deadline=time.monotonic()+12;payload=json.dumps(paths).encode('utf-8')
     try:
         while not stop.is_set():
-            if time.monotonic()>=deadline:return {},{'reason':'timeout','phase':'shell-properties'}
+            if time.monotonic()>=deadline:return dict.fromkeys(paths),{'reason':'timeout','phase':'shell-properties'}
             try:
                 output,_=child.communicate(input=payload,timeout=.2);break
             except subprocess.TimeoutExpired:payload=None
-        else:return {},{'reason':'cancelled','phase':'shell-properties'}
-        if child.returncode:return {},{'reason':'helper-exited','phase':'shell-properties','exit_code':child.returncode}
+        else:return dict.fromkeys(paths),{'reason':'cancelled','phase':'shell-properties'}
+        if child.returncode:return dict.fromkeys(paths),{'reason':'helper-exited','phase':'shell-properties','exit_code':child.returncode}
         if len(output)>4096:raise ValueError('Invalid metadata result')
         values=json.loads(output)
         if not isinstance(values,list) or len(values)!=len(paths) or any(v is not None and v not in CLOUD_LABELS for v in values):
@@ -208,7 +208,7 @@ class CloudStatusCache:
             try:
                 if os.name=='nt' and self.reader is read_cloud_status:
                     try:result=read_cloud_batch_isolated(selected,self._stop)
-                    except (OSError,ValueError):result=({},dict(reason='worker-error',phase='shell-properties'))
+                    except (OSError,ValueError):result=(dict.fromkeys(selected),dict(reason='worker-error',phase='shell-properties'))
                     self.results.put(result);return
                 if os.name == 'nt':
                     initialized = ctypes.windll.ole32.CoInitializeEx(None, 2) >= 0
