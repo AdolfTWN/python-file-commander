@@ -12,7 +12,7 @@ MODULES = (
     "i18n", "fileops", "latency", "directorydata", "clipboard", "icons", "startup", "dirwatch", "vcs",
     "tabicons", "tabs", "tooltip", "columnsettings", "pathbar", "homeprefix",
     "cloudstatus", "marquee", "detailcells", "singlepanel", "windowplacement",
-    "settingsshots", "workflowdata", "nativecrash", "debuglog", "dialogs", "workflows",
+    "settingsshots", "workflowdata", "nativecrash", "debuglog", "filelaunch", "dialogs", "workflows",
     "workspaces", "syncprogress", "transferprogress", "operationui", "settingspreview", "outlookkeys", "outlooksettings", "mxnative", "mxmouse", "mxsettings", "settings", "vcsactions",
     "actionbar", "flowlayout", "vcsui", "comparecolors", "reviewcore", "reviewstorage",
     "workbook", "reviewjobs", "reviewui", "workbookui", "archivereview",

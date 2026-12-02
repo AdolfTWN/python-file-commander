@@ -14,7 +14,7 @@ import uuid
 import threading
 import sys
 import warnings
-from .nativecrash import NativeCrashCapture
+from .nativecrash import NativeCrashCapture, ProcessSessionJournal
 
 
 def diagnostic_records(*snapshots):
@@ -89,6 +89,29 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    if row.get('event')=='process.unclean_exit':
+        lines.append('Previous PFC session did not close normally. Exact exit time and cause are unknown.')
+        action=row.get('pending_open') or row.get('last_action')
+        if isinstance(action,dict):
+            lines.append('Last recorded action: '+str(action.get('action','Open associated document'))+
+                         ' · '+str(action.get('phase','unknown'))+' · '+str(action.get('suffix','')))
+        lines.append('The time above is the last saved activity, not a confirmed crash time.')
+    if row.get('event','').startswith('file.open.'):
+        lines.append('Action: Open associated document · '+str(row.get('suffix','')))
+        lines.append('Phase: '+str(row.get('phase','shell-dispatch'))+' · '+str(row.get('event','')))
+        if row.get('duration_ms') is not None:lines.append(f"Elapsed: {row['duration_ms']/1000:.2f} s")
+        if row.get('errno') is not None or row.get('winerror') is not None:
+            lines.append('OS codes: errno '+str(row.get('errno','—'))+' · winerror '+str(row.get('winerror','—')))
+        if row.get('cloud'):lines.append('Availability: '+str(row['cloud']))
+        if row.get('exit_code') is not None:lines.append('Helper exit: 0x%08X'%(row['exit_code']&0xffffffff))
+        if row.get('event')=='file.open.dispatched':
+            lines.append('Windows accepted the request; document download/open is not confirmed.')
+        else:lines.append('Isolated helper; no automatic retry or Word termination.')
+    if row.get('event')=='cloud.metadata.failed':
+        lines.append('Action: Read OneDrive overlay metadata · isolated Shell property helper')
+        lines.append('Phase: '+str(row.get('phase','shell-properties'))+' · '+str(row.get('reason','unknown')))
+        if row.get('exit_code') is not None:lines.append('Helper exit: 0x%08X'%(row['exit_code']&0xffffffff))
+        lines.append('Cloud state is unknown; PFC remains running. No document contents were read.')
     if row.get('event')=='mouse.controls.unavailable':
         lines.append('Mouse buttons: '+str(row.get('buttons','unknown')))
         lines.append('Native thumb wheel: '+str(row.get('wheel','unknown')))
@@ -104,7 +127,7 @@ def diagnostic_summary(row):
     if isinstance(read,dict):
         lines.append('Folder read: '+str(read.get('stage','Unknown stage'))+' · '+str(read.get('location','unknown')))
         if read.get('error'):lines.append('Worker error: '+str(read['error']))
-    if row.get('errno') is not None or row.get('winerror') is not None:
+    if (row.get('errno') is not None or row.get('winerror') is not None) and not row.get('event','').startswith('file.open.'):
         lines.append('OS codes: errno '+str(row.get('errno') if row.get('errno') is not None else '—')+
                      ' · winerror '+str(row.get('winerror') if row.get('winerror') is not None else '—'))
     failures=row.get('failures')
@@ -164,6 +187,7 @@ class DiagnosticLog:
         self._hooks = []
         self._logging_handler = None
         self._native_capture = None
+        self._session_journal = None
         if automatic:
             try:
                 self.error_path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,8 +236,12 @@ class DiagnosticLog:
         self._logging_handler = ErrorHandler(logging.WARNING)
         logging.getLogger().addHandler(self._logging_handler)
         if self.error_handler:
+            self._session_journal=ProcessSessionJournal(self.path.parent,self.version,self.session,self._recover_native_record)
+            if not self._session_journal.start():
+                self.event('diagnostics.session_journal.unavailable',severity='WARNING',automatic=True)
             self._native_capture = NativeCrashCapture(self.path.parent, self.version, self.session,
                                                      self.runtime, self._recover_native_record)
+            self._native_capture.session_recovered=self._session_journal.recovered_sessions
             issue = self._native_capture.start()
             if issue:
                 self.event('diagnostics.native_capture.unavailable', severity='WARNING', reason=issue)
@@ -226,6 +254,7 @@ class DiagnosticLog:
             return self._write(self.error_handler, json.dumps(record, ensure_ascii=True))
 
     def close(self):
+        if self._session_journal:self._session_journal.close();self._session_journal=None
         if self._native_capture:
             self._native_capture.close()
             self._native_capture = None

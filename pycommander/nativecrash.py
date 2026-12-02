@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import time
 
 
 def _native_journal_lock(stream):
@@ -79,6 +80,7 @@ class NativeCrashCapture:
         self.stream = None
         self.enabled = False
         self.write_record = write_record
+        self.session_recovered=set()
         self.header = dict(version=version, session=session,
                            started_at=datetime.now().astimezone().isoformat(),
                            runtime=dict(python=platform.python_version(),
@@ -105,11 +107,20 @@ class NativeCrashCapture:
                         continue
                     dump = stream.read(2 * 1024 * 1024).decode('utf-8', errors='replace')
                     record = native_crash_record(header, dump, os.fstat(stream.fileno()).st_mtime)
+                    if record is None and not dump.strip() and header['session'] not in self.session_recovered:
+                        # Older releases also removed this file on orderly
+                        # exit. A leftover header is useful evidence, but not
+                        # a native stack or a known crash time/cause.
+                        moment=datetime.fromisoformat(header['started_at'])
+                        record=dict(event='process.unclean_exit',severity='WARNING',error='UncleanProcessExit',
+                            version=header['version'],session=header['session'],incident='unclean-'+header['session'],
+                            time=moment.astimezone().isoformat(),utc_time=moment.astimezone(timezone.utc).isoformat(),
+                            reason='Recovered an older unfinished native journal without a fatal dump. Only the previous session start time is available; termination time and cause are unknown.')
                     # A failed append retains the journal for a future start.
                     if record and not self.write_record(record):
                         continue
                 path.unlink()
-            except (OSError, ValueError, TypeError):
+            except (OSError, ValueError, TypeError, KeyError, OverflowError):
                 continue  # unavailable/live/corrupt journal must not break startup
 
     def start(self):
@@ -141,3 +152,82 @@ class NativeCrashCapture:
                 self.path.unlink()
             except OSError:
                 pass
+
+
+class ProcessSessionJournal:
+    """Separate from faulthandler: detect a lost session even with NO fatal dump.
+
+    A lifetime lock excludes live instances; only explicit orderly close removes
+    the marker. Abrupt termination is evidence of an unclean exit, NOT proof of
+    a native crash or that the last action caused it. No document paths/content.
+    """
+    def __init__(self,directory,version,session,write_record):
+        self.directory=Path(directory);self.session=session;self.version=version
+        self.path=self.directory/('pfc-session-'+session+'.jsonl');self.stream=None
+        self.write_record=write_record;self.last_tick=0
+        self.recovered_sessions=set()
+        self.state={'last_action':None,'pending_open':None}
+
+    def recover(self):
+        try:paths=list(self.directory.glob('pfc-session-*.jsonl'))
+        except OSError:return
+        for path in paths:
+            try:
+                if path==self.path or path.is_symlink():continue
+                with path.open('r+b',buffering=0) as stream:
+                    _native_journal_lock(stream);stream.seek(0)
+                    header=json.loads(stream.readline(8192))
+                    if (not isinstance(header,dict) or not isinstance(header.get('version'),str)
+                            or not re.fullmatch('[a-f0-9]{12}',header.get('session',''))):continue
+                    state={}
+                    for line in stream.read(128*1024).splitlines():
+                        try:
+                            item=json.loads(line)
+                            if isinstance(item,dict):state=item
+                        except ValueError:pass  # Torn final write retains previous complete state.
+                    last=state.get('updated_at') or header.get('started_at')
+                    moment=datetime.fromisoformat(last)
+                    row=dict(event='process.unclean_exit',severity='WARNING',
+                        error='UncleanProcessExit',version=header['version'],session=header['session'],
+                        incident='unclean-'+header['session'],time=moment.astimezone().isoformat(),utc_time=moment.astimezone(timezone.utc).isoformat(),
+                        recovered_at=datetime.now(timezone.utc).isoformat(),
+                        last_action=state.get('last_action'),pending_open=state.get('pending_open'),
+                        reason='Previous PFC session ended without orderly shutdown. Cause and exact exit time are unknown; timestamp is last recorded activity, not a confirmed crash time.')
+                    if not self.write_record(row):continue
+                    self.recovered_sessions.add(header['session'])
+                path.unlink()
+            except (OSError,ValueError,TypeError,KeyError,OverflowError):continue
+
+    def start(self):
+        self.recover()
+        try:
+            self.directory.mkdir(parents=True,exist_ok=True)
+            self.stream=open(self.path,'x+b',buffering=0,opener=lambda name,flags:os.open(name,flags,0o600))
+            _native_journal_lock(self.stream)
+            self.header=dict(version=self.version,session=self.session,started_at=datetime.now(timezone.utc).isoformat())
+            self.stream.write((json.dumps(self.header)+'\n').encode())
+            return self.activity()
+        except (OSError,ValueError):self.close();return False
+
+    def activity(self,action=None,pending=None):
+        if not self.stream:return False
+        if action is not None:self.state['last_action']=dict(action)
+        if pending is not None:self.state['pending_open']=dict(pending) or None
+        self.state['updated_at']=datetime.now(timezone.utc).isoformat()
+        try:
+            if self.stream.tell()>64*1024:
+                self.stream.seek(0);self.stream.truncate()
+                self.stream.write((json.dumps(self.header)+'\n').encode())
+            self.stream.write((json.dumps(self.state,ensure_ascii=True)+'\n').encode())
+            self.stream.flush();os.fsync(self.stream.fileno());self.last_tick=time.monotonic()
+            return True
+        except (OSError,ValueError):return False
+
+    def heartbeat(self):
+        if time.monotonic()-self.last_tick>=30:self.activity()
+
+    def close(self):
+        if self.stream:
+            self.stream.close();self.stream=None
+            try:self.path.unlink()
+            except OSError:pass

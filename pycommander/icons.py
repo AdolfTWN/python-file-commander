@@ -72,8 +72,10 @@ def _png_from_bgra(raw: bytes, size: int) -> bytes:
 def _shell_icon_request(path: Path, is_dir: bool) -> tuple[str, int, int]:
     """Build a Shell icon request without parsing untrusted executable resources."""
     flags = SHGFI_ICON | SHGFI_SMALLICON
-    if not is_dir and path.suffix.casefold() == ".exe":
-        return ".exe", FILE_ATTRIBUTE_NORMAL, flags | SHGFI_USEFILEATTRIBUTES
+    if not is_dir and path.suffix.casefold() in {'.exe','.doc','.docx','.docm','.xls','.xlsx','.xlsm','.ppt','.pptx','.pptm','.pdf'}:
+        # Registered type icons do not ask a cloud/document handler to inspect
+        # an online-only Office/PDF file merely to draw its row.
+        return path.suffix.casefold(), FILE_ATTRIBUTE_NORMAL, flags | SHGFI_USEFILEATTRIBUTES
     return str(path), 0, flags
 
 

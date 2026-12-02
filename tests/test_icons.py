@@ -105,6 +105,12 @@ class IconTests(unittest.TestCase):
 
 
 class ShellIconRequestTests(unittest.TestCase):
+    def test_cloud_office_and_pdf_icons_do_not_inspect_document_paths(self):
+        for suffix in ('.DOCX','.docm','.xlsx','.pptx','.pdf'):
+            lookup,attributes,flags=_shell_icon_request(Path('C:/Cloud/PRIVATE'+suffix),False)
+            self.assertEqual(lookup,suffix.lower());self.assertEqual(attributes,FILE_ATTRIBUTE_NORMAL)
+            self.assertTrue(flags&SHGFI_USEFILEATTRIBUTES)
+
     def test_executable_uses_safe_generic_type_icon(self):
         lookup, attributes, flags = _shell_icon_request(
             Path("C:/Downloads/untrusted-tool.EXE"), False)

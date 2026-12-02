@@ -56,7 +56,7 @@ from .syncprogress import SyncProgress
 from .transferprogress import TransferProgress
 from .operationui import OperationResultWindow
 from .singlepanel import RootFolderTree, SharedTabBar
-from .windowplacement import WindowVisibilityGuard, popup_work_area
+from .windowplacement import WindowVisibilityGuard, popup_work_area, position_popup_in_work_area
 from .settings import SettingsDialog, SETTINGS_CATEGORIES, preference_specs, refresh_control_styles
 from .outlookkeys import OutlookKeyService, read_outlook_settings, write_outlook_settings
 from .outlooksettings import OutlookHotkeyDialog
@@ -64,6 +64,7 @@ from .mxmouse import MXMouseService, read_mx_settings, write_mx_settings
 from .mxsettings import MXMouseDialog
 from .dialogs import install_scaled_messageboxes, release_owned_variables, release_owned_images
 from .debuglog import DiagnosticLog, diagnostic_records, diagnostic_incidents, diagnostic_summary
+from .filelaunch import ExternalOpenJobs
 from .latency import UiLatencyMonitor, latency_action, latency_call, latency_user_wait, latency_responsive_wait
 from .columnsettings import font_snapshot
 from .actionbar import ActionBarLayout
@@ -152,6 +153,10 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = datetime.now().strftime("%Y/%m/%d")
 VERSION_HISTORY = (
+    ("v0.19.8", "2026/12/02", (
+        "Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.",
+        "Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.",
+    )),
     ("v0.19.7", "2026/11/30", (
         "Added: Opt-in mouse button shortcuts and native MX Master 3S thumb-wheel inversion with saved originals and readback verification.",
     )),
@@ -2396,7 +2401,10 @@ class FilePane(ttk.Frame):
         if not items:
             return
         item = items[0]
-        if item.is_dir():
+        # Use this already-enumerated row, not synchronous provider metadata on
+        # double-click (online-only files can block even an extra stat call).
+        iid=self.tree.selection()[0]
+        if self.tree.set(iid,'size')=='<DIR>':
             if self.view_mode == "list":
                 self.navigate(item)
             else:
@@ -2408,6 +2416,8 @@ class FilePane(ttk.Frame):
         elif self.on_open_file(self, item):
             return
         else:
+            opener=getattr(self._root(),'open_associated_file',None)
+            if opener and os.name=='nt':opener(item);return
             try:
                 os.startfile(item) if os.name == "nt" else subprocess.Popen(["xdg-open", str(item)])
             except OSError as exc:
@@ -2710,6 +2720,8 @@ class Commander(tk.Tk):
         self.debug_log = DiagnosticLog(__version__, automatic=True,
                                       runtime={'tk':'Tk '+str(self.tk.call('package','provide','Tk'))})
         self.debug_log.install_hooks()
+        self._external_opens=ExternalOpenJobs(self.debug_log);self._external_open_poll=None
+        self._external_open_window=None
         self._ui_latency = UiLatencyMonitor(self.debug_log) if self.debug_log.error_handler else None
         self._directory_reader = DirectoryReads()
         self._directory_audits = {}
@@ -2738,6 +2750,8 @@ class Commander(tk.Tk):
         self.home_prefixes = discover_home_prefixes()
         self.cloud_status = CloudStatusCache([p for p, kind in self.home_prefixes if kind == 'cloud']
                                             if os.name == 'nt' else [])
+        self.cloud_status.on_error=lambda fields:self.debug_log.event('cloud.metadata.failed',severity='WARNING',
+            automatic=True,include_context=False,**fields)
         self.custom_home_prefixes = load_custom_prefixes(self.config_data)
         saved_language = self.config_data.get("view", "ui_language", fallback="en")
         set_language(saved_language)
@@ -3394,6 +3408,10 @@ class Commander(tk.Tk):
 
     def _close_diagnostics(self,event):
         if event.widget is self:
+            opener=getattr(self,'_external_opens',None)
+            if opener:opener.close()
+            cloud=getattr(self,'cloud_status',None)
+            if cloud and hasattr(cloud,'close'):cloud.close()
             service=getattr(self,'_outlook_keys',None)
             if service:service.stop()
             service=getattr(self,'_mx_mouse',None)
@@ -3408,6 +3426,8 @@ class Commander(tk.Tk):
             except OSError:pass  # Diagnostic storage must never prevent exit.
 
     def _ui_latency_tick(self):
+        journal=getattr(self.debug_log,'_session_journal',None)
+        if journal:journal.heartbeat()
         self._ui_latency.heartbeat()
         self._ui_latency_job = self.after(500, self._ui_latency_tick)
 
@@ -5495,6 +5515,48 @@ class Commander(tk.Tk):
             self._archive_open_poll_job = self.after(80, self._poll_archive_open)
         return True
 
+    def open_associated_file(self,path):
+        if self._external_opens.job:
+            window=self._external_open_window
+            if window and window.winfo_exists():window.lift()
+            return
+        if not self._external_opens.start(path):
+            messagebox.showerror(tr('Cannot open file'),tr('Open request failed. See Error / Warning log for details.'),parent=self)
+            return
+        window=tk.Toplevel(self);self._external_open_window=window
+        owned_job=self._external_opens.job
+        window.title(tr('Opening document'));window.transient(self)
+        frame=ttk.Frame(window,padding=12);frame.pack(fill='both',expand=True)
+        status=ttk.Label(frame,text=tr('Waiting for Windows / OneDrive…'),wraplength=460);status.pack(fill='x')
+        ttk.Label(frame,text=tr('PFC remains usable. Online-only files may need a download.'),wraplength=460).pack(fill='x',pady=8)
+        bar=ttk.Progressbar(frame,mode='indeterminate');bar.pack(fill='x');bar.start(60)
+        def cancel():
+            if self._external_opens.job is owned_job:self._external_opens.close()
+            if self._external_open_poll is not None:
+                self.after_cancel(self._external_open_poll);self._external_open_poll=None
+            if window.winfo_exists():bar.stop();window.destroy()
+        ttk.Button(frame,text=tr('Stop waiting'),command=cancel).pack(anchor='e',pady=(10,0))
+        window.protocol('WM_DELETE_WINDOW',cancel)
+        position_popup_in_work_area(window,self,popup_work_area(self))
+        window._visibility=WindowVisibilityGuard(window,fit_to_monitor=True,role='Open document')
+        def poll_open():
+            self._external_open_poll=None
+            if self._external_opens.job is not owned_job:return
+            result=self._external_opens.poll()
+            if result:
+                if window.winfo_exists():bar.stop();window.destroy()
+                if result['status']!='dispatched':
+                    messagebox.showerror(tr('Cannot open file'),tr('Open request failed. See Error / Warning log for details.'),parent=self)
+                return
+            if self._external_opens.job:
+                elapsed=time.monotonic()-self._external_opens.job['started']
+                phase=self._external_opens.job['info']['phase']
+                label={'read-availability':'Reading file availability…','shell-dispatch':'Waiting for Windows / OneDrive…',
+                       'initialize-shell':'Preparing Windows Shell…'}.get(phase,'Preparing Windows Shell…')
+                if window.winfo_exists():status.configure(text=tr(label)+f' {elapsed:.0f} s')
+                self._external_open_poll=self.after(100,poll_open)
+        self._external_open_poll=self.after(100,poll_open)
+
     def _poll_archive_open(self) -> None:
         self._archive_open_poll_job = None
         while True:
@@ -5690,10 +5752,13 @@ class Commander(tk.Tk):
                 width=max(100,win.winfo_width()-12)
                 footer.configure(wraplength=width); identity.configure(wraplength=width)
         win.bind('<Configure>',resize_log,add='+')
-        body = ttk.Frame(win); body.pack(fill='both',expand=True)
-        listing = ttk.Frame(body,height=130); listing.pack(fill='x');listing.pack_propagate(False)
+        body = tk.PanedWindow(win,orient='vertical',sashwidth=9,sashrelief='raised',showhandle=True,
+                              handlesize=9,bd=0,bg=self.palette['window'])
+        body.pack(fill='both',expand=True)
+        win._diagnostic_split=body
+        listing = ttk.Frame(body)
         columns = ('time','version','severity','event')
-        table = ttk.Treeview(listing,columns=columns,show='headings',selectmode='browse',height=2)
+        table = ttk.Treeview(listing,columns=columns,show='headings',selectmode='browse',height=7)
         for column, label, width in zip(columns, ('System time','Version','Level','Event'), (245,85,100,380)):
             table.heading(column,text=tr(label)+(' ▼' if column=='time' else '')); table.column(column,width=width,minwidth=60)
         def size_columns(event=None):
@@ -5712,18 +5777,31 @@ class Commander(tk.Tk):
         horizontal = ttk.Scrollbar(listing,orient='horizontal',command=table.xview)
         horizontal.grid(row=1,column=0,sticky='ew')
         table.configure(yscrollcommand=scroll.set,xscrollcommand=horizontal.set)
-        listing_height=None
-        def size_listing(event=None):
-            nonlocal listing_height
-            # Two complete rows at the current font/row scale, not a fixed
-            # 130-pixel strip which clips the selected incident at 200%.
-            wanted=table.winfo_reqheight()+horizontal.winfo_reqheight()
-            if listing_height != wanted:
-                listing_height=wanted
-                listing.configure(height=wanted)
-        table.bind('<Configure>',size_listing,add='+')
-        size_listing()
-        detail = ttk.Frame(body); detail.pack(fill='both',expand=True)
+        detail = ttk.Frame(body)
+        body.add(listing,minsize=70,stretch='always');body.add(detail,minsize=100,stretch='always')
+        initialized=False
+        def initialize_split():
+            nonlocal initialized
+            if initialized or not body.winfo_ismapped():return
+            try:ratio=float(self.config_data.get('diagnostics','list_ratio',fallback='.4'))
+            except ValueError:ratio=.4
+            ratio=max(.1,min(.9,ratio))
+            if body.winfo_height()>170:
+                wanted=round(body.winfo_height()*ratio)
+                if not self.config_data.has_option('diagnostics','list_ratio'):
+                    rowheight=int(ttk.Style(self).lookup('Treeview','rowheight') or 24)
+                    wanted=max(wanted,rowheight*5+horizontal.winfo_reqheight())
+                body.sash_place(0,0,min(body.winfo_height()-100,wanted))
+                initialized=True
+        schedule_owned_idle(win,'log-split',initialize_split)
+        body.bind('<Map>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split),add='+')
+        body.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split) if not initialized else None,add='+')
+        def remember_split(_event=None):
+            if not self.config_data.has_section('diagnostics'):self.config_data.add_section('diagnostics')
+            if body.winfo_height()>0:
+                self.config_data.set('diagnostics','list_ratio',str(max(.1,min(.9,body.sash_coord(0)[1]/body.winfo_height()))))
+                self.save_config()
+        body.bind('<ButtonRelease-1>',lambda _e:schedule_owned_idle(win,'log-split-save',remember_split),add='+')
         text = tk.Text(detail,wrap='word',font='TkTextFont',height=13,state='disabled')
         text.pack(side='left',fill='both',expand=True)
         detail_scroll = ttk.Scrollbar(detail,command=text.yview); detail_scroll.pack(side='right',fill='y')

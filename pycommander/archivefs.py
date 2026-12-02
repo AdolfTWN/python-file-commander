@@ -26,7 +26,7 @@ def _mkdir(path: Path) -> None:
 
 
 def is_browsable_archive(path: Path) -> bool:
-    return path.is_file() and path.suffix.casefold() in ARCHIVE_SUFFIXES
+    return path.suffix.casefold() in ARCHIVE_SUFFIXES and path.is_file()
 
 
 def archive_item_counts(path: Path) -> tuple[int, int]:

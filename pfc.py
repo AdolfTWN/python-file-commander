@@ -21,6 +21,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    'Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.': ('修正：以隔離、可停止等待的 Shell 子程序開啟文件，持久記錄階段、失敗及逾時。','修正：以隔离、可停止等待的 Shell 子进程打开文档，持久记录阶段、失败及超时。','수정: 격리된 대기 중지 가능 Shell 도우미로 문서를 열고 단계·실패·시간 초과를 지속 기록합니다.'),
+    'Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.': ('新增：沒有致命堆疊時仍可復原未正常結束的工作階段；診斷事件／詳情分隔線可拖曳並記憶比例。','新增：没有致命堆栈时仍可恢复未正常结束的会话；诊断事件／详情分隔线可拖动并记忆比例。','추가: 치명적 덤프 없이도 비정상 종료 세션 복구 및 위치가 저장되는 진단 이벤트/상세 분할선.'),
+    'Opening document': ('開啟文件','打开文档','문서 열기'),
+    'Waiting for Windows / OneDrive…': ('等待 Windows／OneDrive…','等待 Windows／OneDrive…','Windows / OneDrive 대기 중…'),
+    'Reading file availability…': ('讀取檔案可用狀態…','读取文件可用状态…','파일 가용성 읽는 중…'),
+    'Preparing Windows Shell…': ('準備 Windows Shell…','准备 Windows Shell…','Windows Shell 준비 중…'),
+    'PFC remains usable. Online-only files may need a download.': ('PFC 仍可操作。僅限線上檔案可能需要下載。','PFC 仍可操作。仅限在线文件可能需要下载。','PFC는 계속 사용할 수 있습니다. 온라인 전용 파일은 다운로드가 필요할 수 있습니다.'),
+    'Stop waiting': ('停止等待','停止等待','대기 중지'),
+    'Open request failed. See Error / Warning log for details.': ('開啟請求失敗，請查看「錯誤／警告紀錄」。','打开请求失败，请查看“错误／警告记录”。','열기 요청 실패. 오류/경고 로그를 확인하세요.'),
     'Middle click': ('中鍵','中键','가운데 클릭'),
     'Back button': ('返回鍵','后退键','뒤로 버튼'),
     'Forward button': ('前進鍵','前进键','앞으로 버튼'),
@@ -3039,8 +3048,10 @@ def _png_from_bgra(raw: bytes, size: int) -> bytes:
 def _shell_icon_request(path: Path, is_dir: bool) -> tuple[str, int, int]:
     """Build a Shell icon request without parsing untrusted executable resources."""
     flags = SHGFI_ICON | SHGFI_SMALLICON
-    if not is_dir and path.suffix.casefold() == ".exe":
-        return ".exe", FILE_ATTRIBUTE_NORMAL, flags | SHGFI_USEFILEATTRIBUTES
+    if not is_dir and path.suffix.casefold() in {'.exe','.doc','.docx','.docm','.xls','.xlsx','.xlsm','.ppt','.pptx','.pptm','.pdf'}:
+        # Registered type icons do not ask a cloud/document handler to inspect
+        # an online-only Office/PDF file merely to draw its row.
+        return path.suffix.casefold(), FILE_ATTRIBUTE_NORMAL, flags | SHGFI_USEFILEATTRIBUTES
     return str(path), 0, flags
 
 
@@ -6101,6 +6112,51 @@ import queue
 import threading
 import time
 import uuid
+import json
+import subprocess
+import sys
+
+
+CLOUD_STATUS_WORKER=r'''
+import ctypes,json,runpy,sys
+from pathlib import Path
+ctypes.windll.kernel32.SetErrorMode(0x8003)
+paths=json.loads(sys.stdin.readline())
+module=runpy.run_path(sys.argv[1])
+initialized=ctypes.windll.ole32.CoInitializeEx(None,2)>=0
+try:
+    values=[module['read_cloud_status'](path) for path in paths]
+    print(json.dumps(values),flush=True)
+finally:
+    if initialized:ctypes.windll.ole32.CoUninitialize()
+'''
+
+
+def read_cloud_batch_isolated(paths,stop,worker=CLOUD_STATUS_WORKER):
+    """Only the default native reader runs here; injected pure test readers do not.
+
+    Bounded result is states only, never path keys. This worker has no Office
+    launch, document reads, downloads or Tk objects. Stop kills only this child.
+    """
+    child=subprocess.Popen([sys.executable,'-c',worker,str(Path(__file__).resolve())],
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    deadline=time.monotonic()+12;payload=json.dumps(paths).encode('utf-8')
+    try:
+        while not stop.is_set():
+            if time.monotonic()>=deadline:return {},{'reason':'timeout','phase':'shell-properties'}
+            try:
+                output,_=child.communicate(input=payload,timeout=.2);break
+            except subprocess.TimeoutExpired:payload=None
+        else:return {},{'reason':'cancelled','phase':'shell-properties'}
+        if child.returncode:return {},{'reason':'helper-exited','phase':'shell-properties','exit_code':child.returncode}
+        if len(output)>4096:raise ValueError('Invalid metadata result')
+        values=json.loads(output)
+        if not isinstance(values,list) or len(values)!=len(paths) or any(v is not None and v not in CLOUD_LABELS for v in values):
+            raise ValueError('Invalid metadata result')
+        return dict(zip(paths,values)),None
+    finally:
+        if child.poll() is None:child.kill();child.wait(timeout=2)
 
 
 CLOUD_LABELS = {'online': 'Online only', 'available': 'Locally available',
@@ -6207,6 +6263,7 @@ class CloudStatusCache:
         self.due = 0
         self.cursor = 0
         self._last_candidates = ()
+        self._stop=threading.Event();self.on_error=None
 
     def eligible(self, path):
         path = Path(path)
@@ -6219,6 +6276,11 @@ class CloudStatusCache:
         changed = False
         try:
             updates = self.results.get_nowait()
+            if isinstance(updates,tuple):
+                updates,fault=updates
+                if fault and fault.get('reason')!='cancelled':
+                    self.due=time.monotonic()+30
+                    if self.on_error:self.on_error(fault)
             self.busy = False
             changed = any(self.values.get(key) != value for key, value in updates.items())
             if len(self.values) > 512:
@@ -6233,7 +6295,7 @@ class CloudStatusCache:
             self._last_candidates = tuple(candidates)
             self.cursor = 0
             self.due = 0  # New viewport must not inherit the old folder's timer.
-        if self.busy or now < self.due:
+        if self._stop.is_set() or self.busy or now < self.due:
             return changed
         start = self.cursor % len(candidates) if candidates else 0
         selected = (candidates[start:] + candidates[:start])[:128]
@@ -6246,6 +6308,10 @@ class CloudStatusCache:
             initialized = False
             updates = {}
             try:
+                if os.name=='nt' and self.reader is read_cloud_status:
+                    try:result=read_cloud_batch_isolated(selected,self._stop)
+                    except (OSError,ValueError):result=({},dict(reason='worker-error',phase='shell-properties'))
+                    self.results.put(result);return
                 if os.name == 'nt':
                     initialized = ctypes.windll.ole32.CoInitializeEx(None, 2) >= 0
                 for path in selected:
@@ -6256,9 +6322,12 @@ class CloudStatusCache:
             finally:
                 if initialized:
                     ctypes.windll.ole32.CoUninitialize()
-                self.results.put(updates)
+                if not (os.name=='nt' and self.reader is read_cloud_status):self.results.put(updates)
         threading.Thread(target=work, name='PFC-OneDrive-metadata', daemon=True).start()
         return changed
+
+    def close(self):
+        self._stop.set();self.on_error=None  # Worker lifetime must not retain a Tk callback/root.
 
 
 # Source: pycommander/marquee.py
@@ -7869,6 +7938,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import time
 
 
 def _native_journal_lock(stream):
@@ -7938,6 +8008,7 @@ class NativeCrashCapture:
         self.stream = None
         self.enabled = False
         self.write_record = write_record
+        self.session_recovered=set()
         self.header = dict(version=version, session=session,
                            started_at=datetime.now().astimezone().isoformat(),
                            runtime=dict(python=platform.python_version(),
@@ -7964,11 +8035,20 @@ class NativeCrashCapture:
                         continue
                     dump = stream.read(2 * 1024 * 1024).decode('utf-8', errors='replace')
                     record = native_crash_record(header, dump, os.fstat(stream.fileno()).st_mtime)
+                    if record is None and not dump.strip() and header['session'] not in self.session_recovered:
+                        # Older releases also removed this file on orderly
+                        # exit. A leftover header is useful evidence, but not
+                        # a native stack or a known crash time/cause.
+                        moment=datetime.fromisoformat(header['started_at'])
+                        record=dict(event='process.unclean_exit',severity='WARNING',error='UncleanProcessExit',
+                            version=header['version'],session=header['session'],incident='unclean-'+header['session'],
+                            time=moment.astimezone().isoformat(),utc_time=moment.astimezone(timezone.utc).isoformat(),
+                            reason='Recovered an older unfinished native journal without a fatal dump. Only the previous session start time is available; termination time and cause are unknown.')
                     # A failed append retains the journal for a future start.
                     if record and not self.write_record(record):
                         continue
                 path.unlink()
-            except (OSError, ValueError, TypeError):
+            except (OSError, ValueError, TypeError, KeyError, OverflowError):
                 continue  # unavailable/live/corrupt journal must not break startup
 
     def start(self):
@@ -8000,6 +8080,85 @@ class NativeCrashCapture:
                 self.path.unlink()
             except OSError:
                 pass
+
+
+class ProcessSessionJournal:
+    """Separate from faulthandler: detect a lost session even with NO fatal dump.
+
+    A lifetime lock excludes live instances; only explicit orderly close removes
+    the marker. Abrupt termination is evidence of an unclean exit, NOT proof of
+    a native crash or that the last action caused it. No document paths/content.
+    """
+    def __init__(self,directory,version,session,write_record):
+        self.directory=Path(directory);self.session=session;self.version=version
+        self.path=self.directory/('pfc-session-'+session+'.jsonl');self.stream=None
+        self.write_record=write_record;self.last_tick=0
+        self.recovered_sessions=set()
+        self.state={'last_action':None,'pending_open':None}
+
+    def recover(self):
+        try:paths=list(self.directory.glob('pfc-session-*.jsonl'))
+        except OSError:return
+        for path in paths:
+            try:
+                if path==self.path or path.is_symlink():continue
+                with path.open('r+b',buffering=0) as stream:
+                    _native_journal_lock(stream);stream.seek(0)
+                    header=json.loads(stream.readline(8192))
+                    if (not isinstance(header,dict) or not isinstance(header.get('version'),str)
+                            or not re.fullmatch('[a-f0-9]{12}',header.get('session',''))):continue
+                    state={}
+                    for line in stream.read(128*1024).splitlines():
+                        try:
+                            item=json.loads(line)
+                            if isinstance(item,dict):state=item
+                        except ValueError:pass  # Torn final write retains previous complete state.
+                    last=state.get('updated_at') or header.get('started_at')
+                    moment=datetime.fromisoformat(last)
+                    row=dict(event='process.unclean_exit',severity='WARNING',
+                        error='UncleanProcessExit',version=header['version'],session=header['session'],
+                        incident='unclean-'+header['session'],time=moment.astimezone().isoformat(),utc_time=moment.astimezone(timezone.utc).isoformat(),
+                        recovered_at=datetime.now(timezone.utc).isoformat(),
+                        last_action=state.get('last_action'),pending_open=state.get('pending_open'),
+                        reason='Previous PFC session ended without orderly shutdown. Cause and exact exit time are unknown; timestamp is last recorded activity, not a confirmed crash time.')
+                    if not self.write_record(row):continue
+                    self.recovered_sessions.add(header['session'])
+                path.unlink()
+            except (OSError,ValueError,TypeError,KeyError,OverflowError):continue
+
+    def start(self):
+        self.recover()
+        try:
+            self.directory.mkdir(parents=True,exist_ok=True)
+            self.stream=open(self.path,'x+b',buffering=0,opener=lambda name,flags:os.open(name,flags,0o600))
+            _native_journal_lock(self.stream)
+            self.header=dict(version=self.version,session=self.session,started_at=datetime.now(timezone.utc).isoformat())
+            self.stream.write((json.dumps(self.header)+'\n').encode())
+            return self.activity()
+        except (OSError,ValueError):self.close();return False
+
+    def activity(self,action=None,pending=None):
+        if not self.stream:return False
+        if action is not None:self.state['last_action']=dict(action)
+        if pending is not None:self.state['pending_open']=dict(pending) or None
+        self.state['updated_at']=datetime.now(timezone.utc).isoformat()
+        try:
+            if self.stream.tell()>64*1024:
+                self.stream.seek(0);self.stream.truncate()
+                self.stream.write((json.dumps(self.header)+'\n').encode())
+            self.stream.write((json.dumps(self.state,ensure_ascii=True)+'\n').encode())
+            self.stream.flush();os.fsync(self.stream.fileno());self.last_tick=time.monotonic()
+            return True
+        except (OSError,ValueError):return False
+
+    def heartbeat(self):
+        if time.monotonic()-self.last_tick>=30:self.activity()
+
+    def close(self):
+        if self.stream:
+            self.stream.close();self.stream=None
+            try:self.path.unlink()
+            except OSError:pass
 
 
 # Source: pycommander/debuglog.py
@@ -8094,6 +8253,29 @@ def diagnostic_summary(row):
            ' · '+str(row.get('error') or row.get('event','—')),
            str(row.get('time','—'))]
     lines.extend(_diagnostic_latency_lines(row.get('latency')))
+    if row.get('event')=='process.unclean_exit':
+        lines.append('Previous PFC session did not close normally. Exact exit time and cause are unknown.')
+        action=row.get('pending_open') or row.get('last_action')
+        if isinstance(action,dict):
+            lines.append('Last recorded action: '+str(action.get('action','Open associated document'))+
+                         ' · '+str(action.get('phase','unknown'))+' · '+str(action.get('suffix','')))
+        lines.append('The time above is the last saved activity, not a confirmed crash time.')
+    if row.get('event','').startswith('file.open.'):
+        lines.append('Action: Open associated document · '+str(row.get('suffix','')))
+        lines.append('Phase: '+str(row.get('phase','shell-dispatch'))+' · '+str(row.get('event','')))
+        if row.get('duration_ms') is not None:lines.append(f"Elapsed: {row['duration_ms']/1000:.2f} s")
+        if row.get('errno') is not None or row.get('winerror') is not None:
+            lines.append('OS codes: errno '+str(row.get('errno','—'))+' · winerror '+str(row.get('winerror','—')))
+        if row.get('cloud'):lines.append('Availability: '+str(row['cloud']))
+        if row.get('exit_code') is not None:lines.append('Helper exit: 0x%08X'%(row['exit_code']&0xffffffff))
+        if row.get('event')=='file.open.dispatched':
+            lines.append('Windows accepted the request; document download/open is not confirmed.')
+        else:lines.append('Isolated helper; no automatic retry or Word termination.')
+    if row.get('event')=='cloud.metadata.failed':
+        lines.append('Action: Read OneDrive overlay metadata · isolated Shell property helper')
+        lines.append('Phase: '+str(row.get('phase','shell-properties'))+' · '+str(row.get('reason','unknown')))
+        if row.get('exit_code') is not None:lines.append('Helper exit: 0x%08X'%(row['exit_code']&0xffffffff))
+        lines.append('Cloud state is unknown; PFC remains running. No document contents were read.')
     if row.get('event')=='mouse.controls.unavailable':
         lines.append('Mouse buttons: '+str(row.get('buttons','unknown')))
         lines.append('Native thumb wheel: '+str(row.get('wheel','unknown')))
@@ -8109,7 +8291,7 @@ def diagnostic_summary(row):
     if isinstance(read,dict):
         lines.append('Folder read: '+str(read.get('stage','Unknown stage'))+' · '+str(read.get('location','unknown')))
         if read.get('error'):lines.append('Worker error: '+str(read['error']))
-    if row.get('errno') is not None or row.get('winerror') is not None:
+    if (row.get('errno') is not None or row.get('winerror') is not None) and not row.get('event','').startswith('file.open.'):
         lines.append('OS codes: errno '+str(row.get('errno') if row.get('errno') is not None else '—')+
                      ' · winerror '+str(row.get('winerror') if row.get('winerror') is not None else '—'))
     failures=row.get('failures')
@@ -8169,6 +8351,7 @@ class DiagnosticLog:
         self._hooks = []
         self._logging_handler = None
         self._native_capture = None
+        self._session_journal = None
         if automatic:
             try:
                 self.error_path.parent.mkdir(parents=True, exist_ok=True)
@@ -8217,8 +8400,12 @@ class DiagnosticLog:
         self._logging_handler = ErrorHandler(logging.WARNING)
         logging.getLogger().addHandler(self._logging_handler)
         if self.error_handler:
+            self._session_journal=ProcessSessionJournal(self.path.parent,self.version,self.session,self._recover_native_record)
+            if not self._session_journal.start():
+                self.event('diagnostics.session_journal.unavailable',severity='WARNING',automatic=True)
             self._native_capture = NativeCrashCapture(self.path.parent, self.version, self.session,
                                                      self.runtime, self._recover_native_record)
+            self._native_capture.session_recovered=self._session_journal.recovered_sessions
             issue = self._native_capture.start()
             if issue:
                 self.event('diagnostics.native_capture.unavailable', severity='WARNING', reason=issue)
@@ -8231,6 +8418,7 @@ class DiagnosticLog:
             return self._write(self.error_handler, json.dumps(record, ensure_ascii=True))
 
     def close(self):
+        if self._session_journal:self._session_journal.close();self._session_journal=None
         if self._native_capture:
             self._native_capture.close()
             self._native_capture = None
@@ -8391,6 +8579,164 @@ class DiagnosticLog:
             self._recent.clear()
             self.event('logs.cleared', automatic=True)
             return True
+
+
+# Source: pycommander/filelaunch.py
+"""Bounded document-open broker; native Shell/provider work cannot kill Tk.
+
+Worker is embedded for the single-file distribution. Paths travel through stdin,
+not a shell command, diagnostics or process command line. Success means Shell
+accepted the request, not that Word downloaded/opened the document successfully.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import tempfile
+import threading
+import uuid
+
+
+FILE_OPEN_WORKER=r'''
+import ctypes,json,os,sys
+from pathlib import Path
+from ctypes import wintypes as w
+request=json.loads(sys.stdin.readline())
+result={'status':'in-progress','phase':'initialize-shell'}
+def report():
+    output=Path(request['result']);temporary=output.with_suffix('.tmp')
+    with temporary.open('w',encoding='utf-8') as stream:
+        json.dump(result,stream);stream.flush();os.fsync(stream.fileno())
+    temporary.replace(output)
+report()
+try:
+    if os.name!='nt':
+        result.update(status='failed',error='UnsupportedPlatform')
+    else:
+        kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+        kernel.SetErrorMode(0x8003)
+        ole=ctypes.WinDLL('ole32',use_last_error=True)
+        ole.CoInitializeEx.argtypes=[w.LPVOID,w.DWORD];ole.CoInitializeEx.restype=w.LONG
+        hr=ole.CoInitializeEx(None,2)
+        if hr<0:raise OSError(hr,'COM initialization failed')
+        try:
+            class ShellInfo(ctypes.Structure):
+                _fields_=[('cbSize',w.DWORD),('fMask',w.ULONG),('hwnd',w.HWND),
+                    ('lpVerb',w.LPCWSTR),('lpFile',w.LPCWSTR),('lpParameters',w.LPCWSTR),
+                    ('lpDirectory',w.LPCWSTR),('nShow',ctypes.c_int),('hInstApp',w.HINSTANCE),
+                    ('lpIDList',w.LPVOID),('lpClass',w.LPCWSTR),('hkeyClass',w.HKEY),
+                    ('dwHotKey',w.DWORD),('hIconOrMonitor',w.HANDLE),('hProcess',w.HANDLE)]
+            shell=ctypes.WinDLL('shell32',use_last_error=True)
+            shell.ShellExecuteExW.argtypes=[ctypes.POINTER(ShellInfo)];shell.ShellExecuteExW.restype=w.BOOL
+            kernel.GetFileAttributesW.argtypes=[w.LPCWSTR];kernel.GetFileAttributesW.restype=w.DWORD
+            result['phase']='read-availability';report()
+            attributes=kernel.GetFileAttributesW(request['path'])
+            result['cloud']='online-only' if attributes!=0xffffffff and attributes&(0x1000|0x40000|0x400000) else 'unknown-or-local'
+            info=ShellInfo();info.cbSize=ctypes.sizeof(info);info.fMask=0x100|0x400
+            info.lpVerb='open';info.lpFile=request['path'];info.nShow=1
+            result['phase']='shell-dispatch';report()
+            if not shell.ShellExecuteExW(ctypes.byref(info)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            result['status']='dispatched'
+        finally:ole.CoUninitialize()
+except Exception as exc:
+    result.update(status='failed',error=type(exc).__name__,errno=getattr(exc,'errno',None),winerror=getattr(exc,'winerror',None))
+report()
+'''
+
+
+class ExternalOpenJobs:
+    def __init__(self,log,timeout=120,worker=FILE_OPEN_WORKER):
+        self.log=log;self.timeout=timeout;self.worker=worker;self.job=None
+
+    def _record(self,event,severity='INFO',**fields):
+        self.log.event(event,severity=severity,automatic=True,include_context=False,**fields)
+        # fsync just the small durable marker, not document metadata/content.
+        journal=getattr(self.log,'_session_journal',None)
+        if journal:
+            journal.activity(action=dict(fields,action='Open associated document',event=event),
+                             pending=fields if event in ('file.open.requested','file.open.slow','file.open.phase') else {})
+
+    def start(self,path):
+        if self.job:return False
+        path=Path(path)
+        info={'request_id':uuid.uuid4().hex[:12],
+              'file_id':hashlib.sha256(os.fsencode(os.path.abspath(path))).hexdigest()[:16],
+              'suffix':path.suffix.lower()[:16],'phase':'helper-startup'}
+        self._record('file.open.requested',**info)
+        try:
+            storage=tempfile.TemporaryDirectory(prefix='pfc-open-',dir=self.log.path.parent,ignore_cleanup_errors=True)
+            result_path=Path(storage.name)/'result.json'
+            child=subprocess.Popen([sys.executable,'-c',self.worker],stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            child.stdin.write((json.dumps({'path':str(path),'result':str(result_path)})+'\n').encode('utf-8'));child.stdin.close()
+        except (OSError,ValueError) as exc:
+            if 'child' in locals():
+                _finish_open_helper(child,storage)
+            elif 'storage' in locals():storage.cleanup()
+            self._record('file.open.failed',severity='ERROR',**info,
+                         error=type(exc).__name__,errno=getattr(exc,'errno',None),winerror=getattr(exc,'winerror',None))
+            return False
+        self.job=dict(process=child,info=info,started=time.monotonic(),slow=False,storage=storage,result_path=result_path,phase_due=0)
+        return True
+
+    def poll(self):
+        job=self.job
+        if not job:return None
+        child=job['process'];elapsed=time.monotonic()-job['started'];info=dict(job['info'],duration_ms=round(elapsed*1000))
+        code=child.poll()
+        if code is None:
+            if time.monotonic()>=job['phase_due']:
+                job['phase_due']=time.monotonic()+1
+                try:
+                    with job['result_path'].open('rb') as stream:value=json.loads(stream.read(4096))
+                    if value.get('phase') in ('initialize-shell','read-availability','shell-dispatch') and value['phase']!=info['phase']:
+                        job['info']['phase']=info['phase']=value['phase']
+                        if value.get('cloud') in ('online-only','unknown-or-local'):
+                            job['info']['cloud']=info['cloud']=value['cloud']
+                        self._record('file.open.phase',**info)
+                except (OSError,ValueError,AttributeError):pass
+            if elapsed>=5 and not job['slow']:
+                job['slow']=True;self._record('file.open.slow',severity='WARNING',**info)
+            if elapsed<self.timeout:return None
+            _finish_open_helper(child,job['storage']);result=dict(status='timeout',**info)
+        else:
+            try:
+                with job['result_path'].open('rb') as stream:payload=stream.read(4097)
+                value=json.loads(payload) if len(payload)<=4096 else None
+                if not isinstance(value,dict) or value.get('status') not in ('dispatched','failed'):raise ValueError()
+                result=dict(info,status=value['status'])
+                if value.get('phase') in ('initialize-shell','read-availability','shell-dispatch'):result['phase']=value['phase']
+                for key in ('error','errno','winerror','cloud'):
+                    if key in value and isinstance(value[key],(str,int,type(None))):result[key]=value[key]
+                if code:result.update(status='helper-exited',exit_code=code)
+            except (ValueError,OSError):result=dict(info,status='helper-exited',exit_code=code)
+        if code is not None:job['storage'].cleanup()
+        self.job=None
+        self._record('file.open.'+result['status'],severity='INFO' if result['status']=='dispatched' else 'ERROR',**result)
+        return result
+
+    def close(self):
+        if self.job:
+            child=self.job['process']
+            _finish_open_helper(child,self.job['storage'])
+            self._record('file.open.cancelled',severity='WARNING',**self.job['info'])
+            self.job=None  # Never terminate Word or a process launched by Shell.
+
+
+def _finish_open_helper(child,storage):
+    if child.poll() is None:
+        try:child.kill()
+        except OSError:pass
+    # Reaping a terminated helper must never hold the Tk thread. Arguments are
+    # pure subprocess/filesystem objects, not a closure over a widget/root.
+    def reap():
+        child.wait();storage.cleanup()
+    threading.Thread(target=reap,name='PFC-open-cleanup',daemon=True).start()
 
 
 # Source: pycommander/dialogs.py
@@ -42774,7 +43120,7 @@ def _mkdir(path: Path) -> None:
 
 
 def is_browsable_archive(path: Path) -> bool:
-    return path.is_file() and path.suffix.casefold() in ARCHIVE_SUFFIXES
+    return path.suffix.casefold() in ARCHIVE_SUFFIXES and path.is_file()
 
 
 def archive_item_counts(path: Path) -> tuple[int, int]:
@@ -44434,7 +44780,8 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-__version__ = "0.19.7"
+__version__ = "0.19.8"
+
 
 
 
@@ -44562,8 +44909,12 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
     return text[:left] + marker + text[-right:]
 
 # The single-file builder replaces this fallback with a fixed date literal.
-BUILD_DATE = "2026/11/30"
+BUILD_DATE = "2026/12/02"
 VERSION_HISTORY = (
+    ("v0.19.8", "2026/12/02", (
+        "Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.",
+        "Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.",
+    )),
     ("v0.19.7", "2026/11/30", (
         "Added: Opt-in mouse button shortcuts and native MX Master 3S thumb-wheel inversion with saved originals and readback verification.",
     )),
@@ -46808,7 +47159,10 @@ class FilePane(ttk.Frame):
         if not items:
             return
         item = items[0]
-        if item.is_dir():
+        # Use this already-enumerated row, not synchronous provider metadata on
+        # double-click (online-only files can block even an extra stat call).
+        iid=self.tree.selection()[0]
+        if self.tree.set(iid,'size')=='<DIR>':
             if self.view_mode == "list":
                 self.navigate(item)
             else:
@@ -46820,6 +47174,8 @@ class FilePane(ttk.Frame):
         elif self.on_open_file(self, item):
             return
         else:
+            opener=getattr(self._root(),'open_associated_file',None)
+            if opener and os.name=='nt':opener(item);return
             try:
                 os.startfile(item) if os.name == "nt" else subprocess.Popen(["xdg-open", str(item)])
             except OSError as exc:
@@ -47122,6 +47478,8 @@ class Commander(tk.Tk):
         self.debug_log = DiagnosticLog(__version__, automatic=True,
                                       runtime={'tk':'Tk '+str(self.tk.call('package','provide','Tk'))})
         self.debug_log.install_hooks()
+        self._external_opens=ExternalOpenJobs(self.debug_log);self._external_open_poll=None
+        self._external_open_window=None
         self._ui_latency = UiLatencyMonitor(self.debug_log) if self.debug_log.error_handler else None
         self._directory_reader = DirectoryReads()
         self._directory_audits = {}
@@ -47150,6 +47508,8 @@ class Commander(tk.Tk):
         self.home_prefixes = discover_home_prefixes()
         self.cloud_status = CloudStatusCache([p for p, kind in self.home_prefixes if kind == 'cloud']
                                             if os.name == 'nt' else [])
+        self.cloud_status.on_error=lambda fields:self.debug_log.event('cloud.metadata.failed',severity='WARNING',
+            automatic=True,include_context=False,**fields)
         self.custom_home_prefixes = load_custom_prefixes(self.config_data)
         saved_language = self.config_data.get("view", "ui_language", fallback="en")
         set_language(saved_language)
@@ -47806,6 +48166,10 @@ class Commander(tk.Tk):
 
     def _close_diagnostics(self,event):
         if event.widget is self:
+            opener=getattr(self,'_external_opens',None)
+            if opener:opener.close()
+            cloud=getattr(self,'cloud_status',None)
+            if cloud and hasattr(cloud,'close'):cloud.close()
             service=getattr(self,'_outlook_keys',None)
             if service:service.stop()
             service=getattr(self,'_mx_mouse',None)
@@ -47820,6 +48184,8 @@ class Commander(tk.Tk):
             except OSError:pass  # Diagnostic storage must never prevent exit.
 
     def _ui_latency_tick(self):
+        journal=getattr(self.debug_log,'_session_journal',None)
+        if journal:journal.heartbeat()
         self._ui_latency.heartbeat()
         self._ui_latency_job = self.after(500, self._ui_latency_tick)
 
@@ -49907,6 +50273,48 @@ class Commander(tk.Tk):
             self._archive_open_poll_job = self.after(80, self._poll_archive_open)
         return True
 
+    def open_associated_file(self,path):
+        if self._external_opens.job:
+            window=self._external_open_window
+            if window and window.winfo_exists():window.lift()
+            return
+        if not self._external_opens.start(path):
+            messagebox.showerror(tr('Cannot open file'),tr('Open request failed. See Error / Warning log for details.'),parent=self)
+            return
+        window=tk.Toplevel(self);self._external_open_window=window
+        owned_job=self._external_opens.job
+        window.title(tr('Opening document'));window.transient(self)
+        frame=ttk.Frame(window,padding=12);frame.pack(fill='both',expand=True)
+        status=ttk.Label(frame,text=tr('Waiting for Windows / OneDrive…'),wraplength=460);status.pack(fill='x')
+        ttk.Label(frame,text=tr('PFC remains usable. Online-only files may need a download.'),wraplength=460).pack(fill='x',pady=8)
+        bar=ttk.Progressbar(frame,mode='indeterminate');bar.pack(fill='x');bar.start(60)
+        def cancel():
+            if self._external_opens.job is owned_job:self._external_opens.close()
+            if self._external_open_poll is not None:
+                self.after_cancel(self._external_open_poll);self._external_open_poll=None
+            if window.winfo_exists():bar.stop();window.destroy()
+        ttk.Button(frame,text=tr('Stop waiting'),command=cancel).pack(anchor='e',pady=(10,0))
+        window.protocol('WM_DELETE_WINDOW',cancel)
+        position_popup_in_work_area(window,self,popup_work_area(self))
+        window._visibility=WindowVisibilityGuard(window,fit_to_monitor=True,role='Open document')
+        def poll_open():
+            self._external_open_poll=None
+            if self._external_opens.job is not owned_job:return
+            result=self._external_opens.poll()
+            if result:
+                if window.winfo_exists():bar.stop();window.destroy()
+                if result['status']!='dispatched':
+                    messagebox.showerror(tr('Cannot open file'),tr('Open request failed. See Error / Warning log for details.'),parent=self)
+                return
+            if self._external_opens.job:
+                elapsed=time.monotonic()-self._external_opens.job['started']
+                phase=self._external_opens.job['info']['phase']
+                label={'read-availability':'Reading file availability…','shell-dispatch':'Waiting for Windows / OneDrive…',
+                       'initialize-shell':'Preparing Windows Shell…'}.get(phase,'Preparing Windows Shell…')
+                if window.winfo_exists():status.configure(text=tr(label)+f' {elapsed:.0f} s')
+                self._external_open_poll=self.after(100,poll_open)
+        self._external_open_poll=self.after(100,poll_open)
+
     def _poll_archive_open(self) -> None:
         self._archive_open_poll_job = None
         while True:
@@ -50102,10 +50510,13 @@ class Commander(tk.Tk):
                 width=max(100,win.winfo_width()-12)
                 footer.configure(wraplength=width); identity.configure(wraplength=width)
         win.bind('<Configure>',resize_log,add='+')
-        body = ttk.Frame(win); body.pack(fill='both',expand=True)
-        listing = ttk.Frame(body,height=130); listing.pack(fill='x');listing.pack_propagate(False)
+        body = tk.PanedWindow(win,orient='vertical',sashwidth=9,sashrelief='raised',showhandle=True,
+                              handlesize=9,bd=0,bg=self.palette['window'])
+        body.pack(fill='both',expand=True)
+        win._diagnostic_split=body
+        listing = ttk.Frame(body)
         columns = ('time','version','severity','event')
-        table = ttk.Treeview(listing,columns=columns,show='headings',selectmode='browse',height=2)
+        table = ttk.Treeview(listing,columns=columns,show='headings',selectmode='browse',height=7)
         for column, label, width in zip(columns, ('System time','Version','Level','Event'), (245,85,100,380)):
             table.heading(column,text=tr(label)+(' ▼' if column=='time' else '')); table.column(column,width=width,minwidth=60)
         def size_columns(event=None):
@@ -50124,18 +50535,31 @@ class Commander(tk.Tk):
         horizontal = ttk.Scrollbar(listing,orient='horizontal',command=table.xview)
         horizontal.grid(row=1,column=0,sticky='ew')
         table.configure(yscrollcommand=scroll.set,xscrollcommand=horizontal.set)
-        listing_height=None
-        def size_listing(event=None):
-            nonlocal listing_height
-            # Two complete rows at the current font/row scale, not a fixed
-            # 130-pixel strip which clips the selected incident at 200%.
-            wanted=table.winfo_reqheight()+horizontal.winfo_reqheight()
-            if listing_height != wanted:
-                listing_height=wanted
-                listing.configure(height=wanted)
-        table.bind('<Configure>',size_listing,add='+')
-        size_listing()
-        detail = ttk.Frame(body); detail.pack(fill='both',expand=True)
+        detail = ttk.Frame(body)
+        body.add(listing,minsize=70,stretch='always');body.add(detail,minsize=100,stretch='always')
+        initialized=False
+        def initialize_split():
+            nonlocal initialized
+            if initialized or not body.winfo_ismapped():return
+            try:ratio=float(self.config_data.get('diagnostics','list_ratio',fallback='.4'))
+            except ValueError:ratio=.4
+            ratio=max(.1,min(.9,ratio))
+            if body.winfo_height()>170:
+                wanted=round(body.winfo_height()*ratio)
+                if not self.config_data.has_option('diagnostics','list_ratio'):
+                    rowheight=int(ttk.Style(self).lookup('Treeview','rowheight') or 24)
+                    wanted=max(wanted,rowheight*5+horizontal.winfo_reqheight())
+                body.sash_place(0,0,min(body.winfo_height()-100,wanted))
+                initialized=True
+        schedule_owned_idle(win,'log-split',initialize_split)
+        body.bind('<Map>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split),add='+')
+        body.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split) if not initialized else None,add='+')
+        def remember_split(_event=None):
+            if not self.config_data.has_section('diagnostics'):self.config_data.add_section('diagnostics')
+            if body.winfo_height()>0:
+                self.config_data.set('diagnostics','list_ratio',str(max(.1,min(.9,body.sash_coord(0)[1]/body.winfo_height()))))
+                self.save_config()
+        body.bind('<ButtonRelease-1>',lambda _e:schedule_owned_idle(win,'log-split-save',remember_split),add='+')
         text = tk.Text(detail,wrap='word',font='TkTextFont',height=13,state='disabled')
         text.pack(side='left',fill='both',expand=True)
         detail_scroll = ttk.Scrollbar(detail,command=text.yview); detail_scroll.pack(side='right',fill='y')

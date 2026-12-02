@@ -10,6 +10,14 @@ from pycommander.nativecrash import NativeCrashCapture, native_crash_record
 
 
 class NativeCrashTests(unittest.TestCase):
+    def test_old_header_only_journal_is_unclean_not_a_proven_native_crash(self):
+        with tempfile.TemporaryDirectory() as raw:
+            path=self.fixture(raw,'');rows=[]
+            capture=NativeCrashCapture(raw,'new','bbbbbbbbbbbb',{},lambda row:rows.append(row) or True)
+            capture.recover();self.assertFalse(path.exists())
+            self.assertEqual(rows[0]['event'],'process.unclean_exit')
+            self.assertNotIn('native_code',rows[0]);self.assertIn('unknown',rows[0]['reason'])
+
     def header(self):
         return dict(version='0.18.old', session='abcdef123456', runtime={'python': '3.11.9'},
                     started_at='2026-10-28T09:00:00+08:00')

@@ -11,6 +11,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    'Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.': ('修正：以隔離、可停止等待的 Shell 子程序開啟文件，持久記錄階段、失敗及逾時。','修正：以隔离、可停止等待的 Shell 子进程打开文档，持久记录阶段、失败及超时。','수정: 격리된 대기 중지 가능 Shell 도우미로 문서를 열고 단계·실패·시간 초과를 지속 기록합니다.'),
+    'Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.': ('新增：沒有致命堆疊時仍可復原未正常結束的工作階段；診斷事件／詳情分隔線可拖曳並記憶比例。','新增：没有致命堆栈时仍可恢复未正常结束的会话；诊断事件／详情分隔线可拖动并记忆比例。','추가: 치명적 덤프 없이도 비정상 종료 세션 복구 및 위치가 저장되는 진단 이벤트/상세 분할선.'),
+    'Opening document': ('開啟文件','打开文档','문서 열기'),
+    'Waiting for Windows / OneDrive…': ('等待 Windows／OneDrive…','等待 Windows／OneDrive…','Windows / OneDrive 대기 중…'),
+    'Reading file availability…': ('讀取檔案可用狀態…','读取文件可用状态…','파일 가용성 읽는 중…'),
+    'Preparing Windows Shell…': ('準備 Windows Shell…','准备 Windows Shell…','Windows Shell 준비 중…'),
+    'PFC remains usable. Online-only files may need a download.': ('PFC 仍可操作。僅限線上檔案可能需要下載。','PFC 仍可操作。仅限在线文件可能需要下载。','PFC는 계속 사용할 수 있습니다. 온라인 전용 파일은 다운로드가 필요할 수 있습니다.'),
+    'Stop waiting': ('停止等待','停止等待','대기 중지'),
+    'Open request failed. See Error / Warning log for details.': ('開啟請求失敗，請查看「錯誤／警告紀錄」。','打开请求失败，请查看“错误／警告记录”。','열기 요청 실패. 오류/경고 로그를 확인하세요.'),
     'Middle click': ('中鍵','中键','가운데 클릭'),
     'Back button': ('返回鍵','后退键','뒤로 버튼'),
     'Forward button': ('前進鍵','前进键','앞으로 버튼'),

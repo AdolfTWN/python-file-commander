@@ -326,6 +326,12 @@ def windows_checks(guest, checks, ready_timeout, test_timeout, cleanup=None, evi
                 import io
                 data=guest.image_data(directory+'\\evidence-control-indicators.bmp')
                 Image.open(io.BytesIO(data)).save(evidence_dir/'control-indicators.png')
+            if result['status']=='passed' and 'document_open_check.py' in checks:
+                from PIL import Image
+                import io
+                for name in ('open-diagnostics-150','open-diagnostics-200'):
+                    data=guest.image_data(directory+'\\evidence-'+name+'.bmp')
+                    Image.open(io.BytesIO(data)).save(evidence_dir/(name+'.png'))
             if result['status']=='passed' and 'mx_mouse_check.py' in checks:
                 from PIL import Image
                 import io

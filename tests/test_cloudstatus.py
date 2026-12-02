@@ -4,11 +4,34 @@ import struct
 import threading
 import time
 import unittest
+import json
+from unittest.mock import patch
+from pycommander.cloudstatus import read_cloud_batch_isolated
 from pycommander.cloudstatus import CLOUD_LABELS, CloudStatusCache, cloud_state, _CloudPropertyKey, _CloudVariant
 from pycommander.icons import cloud_badge_png, cloud_badge_geometry, cloud_badge_needs_lightening, CLOUD_BADGE_COLORS
 
 
 class CloudStatusTests(unittest.TestCase):
+    def test_native_batch_transport_is_states_only_and_child_exit_is_contained(self):
+        stop=threading.Event()
+        values,error=read_cloud_batch_isolated(['PRIVATE.docx'],stop,
+            worker='import json,sys; paths=json.loads(sys.stdin.readline()); print(json.dumps([None]*len(paths)))')
+        self.assertEqual(values,{'PRIVATE.docx':None});self.assertIsNone(error)
+        values,error=read_cloud_batch_isolated(['PRIVATE.docx'],stop,worker='import os; os._exit(19)')
+        self.assertEqual(values,{});self.assertEqual(error['exit_code'],19)
+        self.assertNotIn('PRIVATE',str(error))
+
+    def test_failed_metadata_is_unknown_and_callback_is_on_poll_thread(self):
+        seen=[];cache=CloudStatusCache(['/cloud'],lambda p:None)
+        cache._last_candidates=('/cloud/file.docx',);cache.busy=True
+        cache.on_error=lambda value:seen.append((threading.current_thread().name,value))
+        cache.results.put(({},dict(reason='helper-exited',phase='shell-properties',exit_code=19)))
+        cache.poll(['/cloud/file.docx'])
+        self.assertFalse(cache.busy);self.assertIsNone(cache.get('/cloud/file.docx'))
+        self.assertGreater(cache.due,time.monotonic()+20)
+        self.assertEqual(seen[0][0],threading.current_thread().name)
+        cache.close();self.assertIsNone(cache.on_error)
+
     def test_only_similar_opaque_icon_colors_trigger_lightening(self):
         cyan=(0,217,255);white=(255,255,255);red=(255,48,48)
         self.assertTrue(cloud_badge_needs_lightening('available',[cyan,cyan,white]))

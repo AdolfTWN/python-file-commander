@@ -10,6 +10,51 @@ import queue
 import threading
 import time
 import uuid
+import json
+import subprocess
+import sys
+
+
+CLOUD_STATUS_WORKER=r'''
+import ctypes,json,runpy,sys
+from pathlib import Path
+ctypes.windll.kernel32.SetErrorMode(0x8003)
+paths=json.loads(sys.stdin.readline())
+module=runpy.run_path(sys.argv[1])
+initialized=ctypes.windll.ole32.CoInitializeEx(None,2)>=0
+try:
+    values=[module['read_cloud_status'](path) for path in paths]
+    print(json.dumps(values),flush=True)
+finally:
+    if initialized:ctypes.windll.ole32.CoUninitialize()
+'''
+
+
+def read_cloud_batch_isolated(paths,stop,worker=CLOUD_STATUS_WORKER):
+    """Only the default native reader runs here; injected pure test readers do not.
+
+    Bounded result is states only, never path keys. This worker has no Office
+    launch, document reads, downloads or Tk objects. Stop kills only this child.
+    """
+    child=subprocess.Popen([sys.executable,'-c',worker,str(Path(__file__).resolve())],
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    deadline=time.monotonic()+12;payload=json.dumps(paths).encode('utf-8')
+    try:
+        while not stop.is_set():
+            if time.monotonic()>=deadline:return {},{'reason':'timeout','phase':'shell-properties'}
+            try:
+                output,_=child.communicate(input=payload,timeout=.2);break
+            except subprocess.TimeoutExpired:payload=None
+        else:return {},{'reason':'cancelled','phase':'shell-properties'}
+        if child.returncode:return {},{'reason':'helper-exited','phase':'shell-properties','exit_code':child.returncode}
+        if len(output)>4096:raise ValueError('Invalid metadata result')
+        values=json.loads(output)
+        if not isinstance(values,list) or len(values)!=len(paths) or any(v is not None and v not in CLOUD_LABELS for v in values):
+            raise ValueError('Invalid metadata result')
+        return dict(zip(paths,values)),None
+    finally:
+        if child.poll() is None:child.kill();child.wait(timeout=2)
 
 
 CLOUD_LABELS = {'online': 'Online only', 'available': 'Locally available',
@@ -116,6 +161,7 @@ class CloudStatusCache:
         self.due = 0
         self.cursor = 0
         self._last_candidates = ()
+        self._stop=threading.Event();self.on_error=None
 
     def eligible(self, path):
         path = Path(path)
@@ -128,6 +174,11 @@ class CloudStatusCache:
         changed = False
         try:
             updates = self.results.get_nowait()
+            if isinstance(updates,tuple):
+                updates,fault=updates
+                if fault and fault.get('reason')!='cancelled':
+                    self.due=time.monotonic()+30
+                    if self.on_error:self.on_error(fault)
             self.busy = False
             changed = any(self.values.get(key) != value for key, value in updates.items())
             if len(self.values) > 512:
@@ -142,7 +193,7 @@ class CloudStatusCache:
             self._last_candidates = tuple(candidates)
             self.cursor = 0
             self.due = 0  # New viewport must not inherit the old folder's timer.
-        if self.busy or now < self.due:
+        if self._stop.is_set() or self.busy or now < self.due:
             return changed
         start = self.cursor % len(candidates) if candidates else 0
         selected = (candidates[start:] + candidates[:start])[:128]
@@ -155,6 +206,10 @@ class CloudStatusCache:
             initialized = False
             updates = {}
             try:
+                if os.name=='nt' and self.reader is read_cloud_status:
+                    try:result=read_cloud_batch_isolated(selected,self._stop)
+                    except (OSError,ValueError):result=({},dict(reason='worker-error',phase='shell-properties'))
+                    self.results.put(result);return
                 if os.name == 'nt':
                     initialized = ctypes.windll.ole32.CoInitializeEx(None, 2) >= 0
                 for path in selected:
@@ -165,6 +220,9 @@ class CloudStatusCache:
             finally:
                 if initialized:
                     ctypes.windll.ole32.CoUninitialize()
-                self.results.put(updates)
+                if not (os.name=='nt' and self.reader is read_cloud_status):self.results.put(updates)
         threading.Thread(target=work, name='PFC-OneDrive-metadata', daemon=True).start()
         return changed
+
+    def close(self):
+        self._stop.set();self.on_error=None  # Worker lifetime must not retain a Tk callback/root.
