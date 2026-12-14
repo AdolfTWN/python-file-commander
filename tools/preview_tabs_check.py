@@ -249,6 +249,32 @@ with tempfile.TemporaryDirectory() as raw:
         win.apply_color_scheme(pfc.COLOR_SCHEMES['dark']);win.apply_scale(1.75);settle(app)
         missing=root/'missing.txt';win.show([missing],missing);settle(app)
         assert pfc.tr('Cannot preview file') in win.text.get('1.0','end-1c')
+        cut=root/'boundary.txt'
+        prefix='中文 xyz xyz xyz '.encode()
+        cut.write_bytes(prefix+'界 beyond'.encode())
+        with patch.object(module,'TEXT_LIMIT',len(prefix)+1):
+            win.show([cut],cut);settle(app)
+            tab=win.active_page
+            assert tab.text.get('1.0','end-1c')==prefix.decode()
+            tab.search_var.set('xyz');tab.find_previous()
+            assert tab.match_index==2 and pfc.tr('Loaded portion only') in tab.status.cget('text')
+            tab.search_var.set('beyond');tab.find_next()
+            assert pfc.tr('Not found in loaded portion; the rest of the file was not searched') in tab.status.cget('text')
+        tab.load();tab.find_next()
+        assert tab.match_index==0 and pfc.tr('Loaded portion only') not in tab.status.cget('text')
+        win.show([md],md);settle(app)
+        tab=win.active_page
+        tab._queue_markdown(second,navigation=True);settle(app)
+        assert tab.path==second
+        win.show([md],md);settle(app)
+        assert tab.path==md and not tab._md_history
+        tab._queue_markdown();win._escape()
+        assert win.winfo_exists() and not tab._md_queued
+        win.show([root],root)
+        deadline=time.monotonic()+5
+        while win.active_page._folder_task and time.monotonic()<deadline:
+            app.update();time.sleep(.01)
+        assert cut.name in win.active_page.text.get('1.0','end')
         assert not errors,errors
         win.close()
         print('PASS: actual multi-select F3; syntax/UTF-16 text; lazy/deduplicated tabs; independent scroll/find/wrap; close/cycle; errors')

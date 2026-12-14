@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import tempfile
+from .workflowdata import sync_file_state
 import ctypes
 from datetime import datetime
 from dataclasses import dataclass, field
@@ -143,19 +145,48 @@ def _replace_transactional(source: Path, target: Path, move: bool) -> None:
         pass  # The new item is valid; preserve the old backup rather than risking either copy.
 
 
+def _publish_sync_file(source, target, original, previous):
+    # F9 never calls copytree, rmtree or the recursive replacement transaction.
+    # A file rename cannot replace a directory, even after the last type check.
+    def check():
+        if (sync_file_state(source) != original or
+                sync_file_state(target, missing_ok=True) != previous):
+            raise OSError("File changed during sync. Compare again.")
+    check()
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".pfc-sync-", delete=False) as staging:
+        temporary = Path(staging.name)
+    try:
+        shutil.copyfile(source, temporary)
+        shutil.copystat(source, temporary)
+        check()
+        if previous is not None:
+            os.replace(temporary, target)
+        elif os.name == "nt":
+            temporary.rename(target)  # Windows refuses to overwrite on rename.
+        else:
+            os.link(temporary, target)  # Atomic no-clobber for new files.
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def transfer_items(items: list[Path], destination: Path, move: bool = False,
                    resolve_conflict: ConflictResolver | None = None,
-                   continue_on_error: bool = True) -> OperationResult:
-    destination.mkdir(parents=True, exist_ok=True)
+                   continue_on_error: bool = True, *, sync_only=False) -> OperationResult:
+    if not sync_only:
+        destination.mkdir(parents=True, exist_ok=True)
     result = OperationResult()
     for index, source in enumerate(items):
         target = destination / source.name
         try:
+            if sync_only:
+                original = sync_file_state(source)
+                previous = sync_file_state(target, missing_ok=True)
+                destination.mkdir(parents=True, exist_ok=True)
             source_resolved, target_resolved = source.resolve(), target.resolve()
             replace = False
             if source.is_dir() and source_resolved in target_resolved.parents:
                 raise OSError("A folder cannot be copied or moved into itself.")
-            if os.path.lexists(filesystem_path(target)):
+            if (previous is not None if sync_only else os.path.lexists(filesystem_path(target))):
                 action = resolve_conflict(source, target) if resolve_conflict else "replace"
                 if action == "cancel":
                     result.skipped.extend(items[index:])
@@ -171,7 +202,11 @@ def transfer_items(items: list[Path], destination: Path, move: bool = False,
                     replace = True
                 else:
                     raise ValueError(f"Unknown conflict action: {action}")
-            if replace:
+            if sync_only:
+                _publish_sync_file(source, target, original, previous if replace else None)
+            elif replace:
+                if source.is_dir() != target.is_dir():
+                    raise OSError("Cannot replace a folder with a file or a file with a folder.")
                 _replace_transactional(source, target, move)
             else:
                 _copy_or_move(source, target, move)
@@ -186,9 +221,9 @@ def transfer_items(items: list[Path], destination: Path, move: bool = False,
 
 def copy_items(items: list[Path], destination: Path,
                resolve_conflict: ConflictResolver | None = None,
-               continue_on_error: bool = True) -> OperationResult:
+               continue_on_error: bool = True, *, sync_only=False) -> OperationResult:
     return transfer_items(items, destination, move=False, resolve_conflict=resolve_conflict,
-                          continue_on_error=continue_on_error)
+                          continue_on_error=continue_on_error, sync_only=sync_only)
 
 
 def move_items(items: list[Path], destination: Path,

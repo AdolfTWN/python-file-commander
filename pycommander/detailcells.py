@@ -9,7 +9,8 @@ from .dialogs import release_owned_fonts
 
 
 class SizeUnitCells:
-    def __init__(self, pane):
+    def __init__(self, pane, shorten=None):
+        self.shorten = shorten
         self.pane, self.tree = pane, pane.tree
         self.pending = None
         self.closed = False
@@ -68,8 +69,11 @@ class SizeUnitCells:
         self.pending = None
         if self.closed:
             return
-        if (not self.tree.winfo_ismapped() or 'size' not in self.tree.cget('displaycolumns')
-                or not self.pane.winfo_toplevel().size_emphasis_var.get()):
+        emphasis = ('size' in self.tree.cget('displaycolumns')
+                    and self.pane.winfo_toplevel().size_emphasis_var.get())
+        compact = (self.shorten and self.pane.mode == 'files' and self.pane.view_mode == 'list'
+                   and self.tree.column('#0','width') < self.font.measure('M'*16))
+        if not self.tree.winfo_ismapped() or not (emphasis or compact):
             self.hide()
             return
         font = self.font
@@ -87,12 +91,54 @@ class SizeUnitCells:
                 y += 1
                 continue
             seen.add(iid)
-            box = self.tree.bbox(iid, "size")
+            # Fit only visible labels. Keep original tree text for copying,
+            # searching, keyboard navigation and the selected-name marquee.
+            if compact and iid != self.pane.name_marquee.item:
+                label = self.tree.item(iid,'text')
+                bounds = self.pane.name_marquee.text_bounds(iid)
+                if bounds and self.font.measure(label)>bounds[2]:
+                    x,top,w,h=bounds
+                    ext = self.tree.set(iid,'ext') if 'ext' in self.tree.cget('displaycolumns') else ''
+                    if ext and label.casefold().endswith('.'+ext.casefold()):
+                        label = label[:-(len(ext)+1)]
+                    states = (("selected",) if iid in selected else ()) + (("focus",) if focused else ())
+                    cell=self._cell(used);used+=1
+                    cell.configure(background=style.lookup(name,'background',states) or 'white')
+                    cell.itemconfigure('unit',text='')
+                    cell.coords('number',1,h/2)
+                    cell.itemconfigure('number',anchor='w',text=self.shorten(label,w-4,self.font.measure),
+                                       font=self.font,fill=style.lookup(name,'foreground',states) or 'black')
+                    cell.place(x=x,y=top,width=w,height=h)
+                    cell.tk.call('raise',cell._w)
+            box = self.tree.bbox(iid, "size" if emphasis else "#0")
             if not box:
                 y += 1
                 continue
             x, top, cell_width, row_height = box
             y = top + row_height
+            if compact and 'modified' in self.tree.cget('displaycolumns'):
+                date_box = self.tree.bbox(iid,'modified')
+                if date_box and 0 <= date_box[0] < width < date_box[0]+date_box[2]:
+                    # Show a whole date when time overflows. Horizontal
+                    # scrolling still reveals the unmodified timestamp.
+                    date = self.tree.set(iid,'modified').partition(' ')[0]
+                    w = width-date_box[0]-14
+                    if date and self.font.measure(date)>w:
+                        parts=date.split('/')
+                        if len(parts)==3:
+                            parts=[part[2:] if len(part)==4 else part for part in parts]
+                            date='/'.join(parts)
+                    if date and self.font.measure(date)<=w:
+                        states = (("selected",) if iid in selected else ()) + (("focus",) if focused else ())
+                        cell=self._cell(used);used+=1
+                        cell.configure(background=style.lookup(name,'background',states) or 'white')
+                        cell.itemconfigure('unit',text='')
+                        cell.coords('number',7,(row_height-2)/2)
+                        cell.itemconfigure('number',anchor='w',text=date,font=self.font,
+                                           fill=style.lookup(name,'foreground',states) or 'black')
+                        cell.place(x=date_box[0]+1,y=top+1,width=w+12,height=row_height-2)
+                        cell.tk.call('raise',cell._w)
+            if not emphasis:continue
             text = self.tree.set(iid, "size")
             number, _, unit = text.rpartition(" ")
             if unit not in ("GB", "TB") or x < 0 or x+cell_width > width or top < 0:
@@ -110,7 +156,7 @@ class SizeUnitCells:
             cell.coords('unit', right, (row_height-2)/2)
             cell.itemconfigure('unit', text=unit, font=self.bold, fill=red if unit == "TB" else fg)
             cell.coords('number', right-self.bold.measure(unit), (row_height-2)/2)
-            cell.itemconfigure('number', text=number+" ", font=font, fill=fg)
+            cell.itemconfigure('number', anchor='e', text=number+" ", font=font, fill=fg)
             cell.place(x=x+1, y=top+1, width=max(1, cell_width-2), height=max(1, row_height-2))
             cell.tk.call("raise", cell._w)
         for cell in self.cells[used:]:

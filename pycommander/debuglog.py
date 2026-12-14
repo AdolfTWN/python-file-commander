@@ -162,10 +162,13 @@ def diagnostic_summary(row):
     runtime=row.get('runtime',{})
     if runtime:
         lines.append('Runtime: '+' · '.join(str(runtime[k]) for k in ('python','platform','machine','tk') if k in runtime))
-    if frames:
+    events=row.get('events',[])
+    if frames and len(events)>1:
+        if len(frames)>1:
+            lines.append("Caller · "+str(frames[-2].get('function','?')))
+    elif frames:
         for frame in reversed(frames[-3:-1]):
             lines.append('  '+str(frame.get('module','?'))+':'+str(frame.get('line','?'))+' · '+str(frame.get('function','?')))
-    events=row.get('events',[])
     if not row.get('latency'):
         lines.append(('Same incident: '+' → '.join(events)) if len(events)>1 else 'Event: '+str(row.get('event','—')))
     lines.append('Incident: '+str(row.get('incident','—')))

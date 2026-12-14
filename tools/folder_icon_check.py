@@ -3,6 +3,7 @@
 Uses deterministic colored Shell responses on every OS, then compares Windows
 Known Folder rows with uncached native Shell images. No network or startup writes.
 """
+import faulthandler
 import gc
 import hashlib
 import importlib
@@ -38,14 +39,26 @@ def fixture_load(self, path, is_dir):
     return image
 
 
+def fixture_png(path, is_dir, size):
+    import base64
+    r,g,b = hashlib.sha256(str(path).encode()).digest()[:3]
+    return base64.b64encode(icons._png_from_bgra(bytes((b,g,r,255))*size**2,size)).decode('ascii')
+
+
 def fixture_get(self, *args, **kwargs):
+    if os.name == 'nt':
+        return native_get(self, *args, **kwargs)
     # Only the synchronous get call sees a Windows platform; never the app or
     # pathlib globally. Exercise real cache/compositing on Linux as well.
-    with patch.dict(native_get.__globals__, os=SimpleNamespace(name='nt', path=os.path)):
+    with patch.object(icons,'os',SimpleNamespace(name='nt',path=os.path)):
         return native_get(self, *args, **kwargs)
 
 
 def verify_rows(pane, expected_paths):
+    deadline = time.monotonic()+5
+    while pane.icons._pending and time.monotonic()<deadline:
+        pane.update();time.sleep(.01)
+    assert not pane.icons._pending
     def walk(parent=''):
         for iid in pane.tree.get_children(parent):
             if pane.tree.item(iid, 'tags'):
@@ -63,11 +76,20 @@ def verify_rows(pane, expected_paths):
         expected = reference.get(path, path.is_dir())
         actual = pane._row_icons[str(path)]
         assert str(actual) == name
-        assert pixels(actual) == pixels(expected), ('Wrong folder or scale', path, pane.icons.size)
+        if pixels(actual) != pixels(expected):
+            def fingerprint(img):
+                return img.width(), img.height(), hashlib.sha256(pixels(img)).hexdigest()[:12]
+            with patch.object(reference, '_load', return_value=None):
+                reference.cache.clear()
+                fallback = reference.get(path, path.is_dir())
+            raise AssertionError(('Wrong folder or scale', path, pane.icons.size,
+                                  'actual, expected, fallback', fingerprint(actual),
+                                  fingerprint(expected), fingerprint(fallback)))
     assert len(pane._row_icons) == len(rows), 'Old navigation images must be released'
 
 
 with tempfile.TemporaryDirectory(prefix='pfc-icon-check-') as raw:
+    faulthandler.dump_traceback_later(60)
     root = Path(raw)
     left, right = root / 'first', root / 'second'
     left.mkdir(); right.mkdir()
@@ -79,7 +101,9 @@ with tempfile.TemporaryDirectory(prefix='pfc-icon-check-') as raw:
     pfc.Commander._find_ini_path = staticmethod(lambda: root / 'pfc.ini')
     pfc.Commander._sync_auto_start = lambda *a, **kw: True
     pfc.Commander._start_windows_tray = lambda *a: None
+    print('Starting isolated folder icon test', flush=True)
     app = pfc.Commander()
+    print('Window ready', flush=True)
     errors = []
     app.report_callback_exception = lambda *exc: errors.append(str(exc))
     try:
@@ -87,7 +111,8 @@ with tempfile.TemporaryDirectory(prefix='pfc-icon-check-') as raw:
         app.vcs_overlay_var.set(False); app.onedrive_overlay_var.set(False)
         app.geometry('1200x780+0+0')
         pane = app.left_tabs.current()
-        with patch.object(icons.ShellIconProvider, '_load', fixture_load), \
+        with patch.object(icons.ShellIconProvider, '_load_png', staticmethod(fixture_png)), \
+                patch.object(icons.ShellIconProvider, '_load', fixture_load), \
                 patch.object(icons.ShellIconProvider, 'get', fixture_get):
             for scale in ('small', '175', '125', '200', 'small'):
                 app.font_size_var.set(scale); app.apply_font_size(save=False)
@@ -133,6 +158,17 @@ with tempfile.TemporaryDirectory(prefix='pfc-icon-check-') as raw:
             gc.collect()
             assert clipboard_name in app.tk.call('image', 'names')
             print('PASS: nested tree, deferred drag zoom and clipboard image lifetime', flush=True)
+            # Two generations on one pane, with no event loop between requests.
+            providers = [icons.ShellIconProvider(size, owner=pane) for size in (16, 24)]
+            images = [provider.get(first[0], True) for provider in providers]
+            deadline = time.monotonic() + 5
+            while any(provider._pending for provider in providers) and time.monotonic() < deadline:
+                settle(app)
+            for provider, image in zip(providers, images):
+                assert not provider._pending, ('Lost icon callback after zoom', provider.size)
+                reference = icons.ShellIconProvider(provider.size).get(first[0], True)
+                assert pixels(image) == pixels(reference)
+            print('PASS: overlapping icon sizes on one pane both complete', flush=True)
         if os.name == 'nt':
             # Read only existing Known Folder icon metadata, plus ordinary test
             # folders. No OneDrive sign-in, hydration or folder-content search.
@@ -141,7 +177,7 @@ with tempfile.TemporaryDirectory(prefix='pfc-icon-check-') as raw:
             assert len(native_paths) >= 4
             for scale in ('small', '175', '125', '200', 'small'):
                 app.font_size_var.set(scale); app.apply_font_size(save=False)
-                pane.icons = icons.ShellIconProvider(pane.icons.size, cache_limit=2)
+                pane.icons = icons.ShellIconProvider(pane.icons.size, cache_limit=2, owner=pane)
                 for paths in (native_paths, list(reversed(native_paths))):
                     pane.show_file_listing(paths, 'Native Windows folder icons'); settle(app)
                     verify_rows(pane, paths)
@@ -155,4 +191,5 @@ with tempfile.TemporaryDirectory(prefix='pfc-icon-check-') as raw:
         assert not errors, errors
     finally:
         app.close_app()
+        faulthandler.cancel_dump_traceback_later()
 print('PASS: folder icon regressions complete', flush=True)

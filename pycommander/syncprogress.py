@@ -7,7 +7,6 @@ import tkinter as tk
 from tkinter import ttk
 
 from .fileops import OperationFailure, OperationResult, copy_items
-from .workflowdata import compare_path_blocked
 from .workflows import style_workflow_controls
 from .i18n import tr
 from .transferprogress import resolve_progress_conflict, merge_progress_conflicts
@@ -57,14 +56,9 @@ class SyncProgress(tk.Toplevel):
                     try:
                         # Never execute an out-of-date plan as a recursive copy
                         # or traverse a replacement link in its destination.
-                        if compare_path_blocked(source) or not source.is_file():
-                            raise OSError('The scanned source is no longer an ordinary file.')
                         if source.name != target.name:
                             raise OSError('Source and target spelling differ. Rename explicitly before copying.')
-                        for parent in [target]+list(target.parents):
-                            if (parent.exists() or parent.is_symlink()) and compare_path_blocked(parent):
-                                raise OSError('Linked/cloud destinations are not supported by this copy plan.')
-                        partial = copy_items([source],target.parent,conflict,continue_errors)
+                        partial = copy_items([source],target.parent,conflict,continue_errors,sync_only=True)
                     except (OSError, ValueError) as exc:
                         partial = OperationResult(failures=[OperationFailure(source,target,str(exc))])
                     result.completed.extend(partial.completed); result.skipped.extend(partial.skipped)
@@ -79,6 +73,7 @@ class SyncProgress(tk.Toplevel):
         self.worker.start();self._poll_job=self.after(40,self.poll)
 
     def destroy(self):
+        self.cancelled.set()
         if self._poll_job is not None:self.after_cancel(self._poll_job);self._poll_job=None
         super().destroy()
 

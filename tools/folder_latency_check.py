@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import tkinter as tk
 from tkinter import ttk
@@ -61,7 +62,7 @@ with tempfile.TemporaryDirectory() as raw:
         pane = app.panes()[0]
         data=sys.modules[pfc.DirectoryReads.__module__]
         original_stat = data._listing_stat
-        original_icon = type(pane.icons)._load
+        original_icon = type(pane.icons)._load_png
         original_get = pane.icons.get
         seen_pending = []
 
@@ -85,16 +86,18 @@ with tempfile.TemporaryDirectory() as raw:
             return original_stat(path, *args, **kwargs)
 
         def controlled_get(path, is_dir, *args, **kwargs):
-            if path == slow_file and os.name != 'nt' and not seen_pending:
+            if path == slow_file and not seen_pending:
                 app._ui_latency.measure('Synthetic UI callback',
                                        lambda:stall('Synthetic UI callback'),item=path)
             return original_get(path,is_dir,*args,**kwargs)
 
-        def controlled_icon(provider, path, is_dir):
-            if path == slow_file and not seen_pending:
-                stall('Load Windows Shell icon')
-                return None  # Use PFC's real fallback, not a broken native shortcut.
-            return original_icon(provider, path, is_dir)
+        started, release = threading.Event(), threading.Event()
+        def controlled_icon(path, is_dir, size):
+            if path == slow_file:
+                started.set()
+                release.wait(8)
+                return None
+            return original_icon(path, is_dir, size)
 
         assert pane.navigate(fast)
         app.update()
@@ -107,8 +110,16 @@ with tempfile.TemporaryDirectory() as raw:
         assert slow['latency']['rows'] == 5
         assert not find('ui.stall.detected')
 
+        if os.name=='nt':
+            with patch.object(type(pane.icons), '_load_png', staticmethod(controlled_icon)):
+                try:
+                    assert pane.navigate(blocked)
+                    until(started.is_set,app.update)
+                    assert pane.navigate(fast)
+                    assert pane.path==fast and not find('ui.stall.detected')
+                finally: release.set()
         app._ui_latency.heartbeat()
-        with patch.object(data, '_listing_stat', controlled_stat), patch.object(type(pane.icons), '_load', controlled_icon), patch.object(pane.icons,'get',controlled_get):
+        with patch.object(data, '_listing_stat', controlled_stat), patch.object(pane.icons,'get',controlled_get):
             assert pane.navigate(blocked)
         assert len(seen_pending)==1 and seen_pending[0]['latency']['stalled_ms'] >= 5000
         incident = seen_pending[0]['incident']

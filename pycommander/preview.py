@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import io
+import codecs
+import threading
+import queue
 import json
 import keyword
 import os
@@ -29,7 +32,7 @@ from .settings import readable_check_style
 from .rendercore import RENDER_EXTENSIONS,RENDER_INPUT_LIMIT,structured_preview,structured_search,table_preview,patch_preview
 from .renderbrowser import raster_preview
 from .renderui import FormatRenderView
-from .flowlayout import FlowToolbar, schedule_owned_idle
+from .flowlayout import FlowToolbar, schedule_owned_idle, schedule_owned_after
 from .dialogs import release_owned_variables, release_owned_fonts
 from .windowplacement import WindowVisibilityGuard
 
@@ -367,7 +370,7 @@ def markdown_worker_main():
                     with regular_preview_stream(path) as (stream,info):
                         signature=(info.st_mtime_ns,info.st_size);data=stream.read(TEXT_LIMIT+1)
                 truncated=len(data)>TEXT_LIMIT
-                source,encoding=decode_text(data[:TEXT_LIMIT]);notice=''
+                source,encoding=decode_text(data[:TEXT_LIMIT], truncated=truncated);notice=''
                 rendered=bool(request.get('rendered'))
                 if rendered:
                     try:
@@ -411,7 +414,7 @@ def format_worker_main():
                 after=os.fstat(stream.fileno())
                 if request.get('operation')=='structure_search' and signature!=[after.st_mtime_ns,after.st_size]:
                     raise ValueError('File changed; reload preview before searching')
-            truncated=len(data)>limit;source,encoding=decode_text(data[:limit]);partial=''
+            truncated=len(data)>limit;source,encoding=decode_text(data[:limit], truncated=truncated);partial=''
             if truncated:
                 if request.get('rendered') and suffix in {'.jsonl','.ndjson'} and '\n' in source:
                     source=source.rsplit('\n',1)[0]+'\n';partial='Loaded first 2 MiB / complete records only; use Source for remaining data'
@@ -472,13 +475,15 @@ def looks_text(path: Path, sample: bytes) -> bool:
     return b"\x00" not in sample and sum(byte < 9 or 13 < byte < 32 for byte in sample) / len(sample) < 0.05
 
 
-def decode_text(data: bytes) -> tuple[str, str]:
+def decode_text(data: bytes, *, truncated=False) -> tuple[str, str]:
+    def decode(encoding, errors="strict"):
+        return codecs.getincrementaldecoder(encoding)(errors).decode(data, final=not truncated)
     if data.startswith((b"\xff\xfe\x00\x00",b"\x00\x00\xfe\xff")):
-        return data.decode("utf-32", errors="replace"), "UTF-32"
+        return decode("utf-32", errors="replace"), "UTF-32"
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return data.decode("utf-16", errors="replace"), "UTF-16"
+        return decode("utf-16", errors="replace"), "UTF-16"
     try:
-        return data.decode("utf-8-sig"), "UTF-8"
+        return decode("utf-8-sig"), "UTF-8"
     except UnicodeDecodeError:
         return data.decode("cp1252", errors="replace"), "Windows-1252"
 
@@ -532,6 +537,8 @@ class PreviewPage(tk.Frame):
         self._format_searching=False;self._structure_search_key=None;self._structure_match_index=-1;self._structure_match_count=0
         self._md_request=None;self._md_queued=None;self._md_insert=None
         self._md_model={};self._md_history=[];self._linked_path=None
+        self._plain_truncated=False
+        self._folder_task=None;self._folder_view=False
         self._md_boundary=Path(os.path.abspath(selected)).parent
         self._md_folded=set();self._md_poll_job=None;self._md_last_probe=0
         self._md_display_path=None;self._md_signature=None
@@ -1310,7 +1317,7 @@ class PreviewPage(tk.Frame):
                             insertbackground=palette["text"], selectbackground=palette["selection"],
                             selectforeground="#ffffff")
         self.text.tag_configure("match", background=palette["match"], foreground=palette["text"])
-        self.text.tag_configure("current_match", background=palette["current_diff"], foreground="#ffffff")
+        self.text.tag_configure("current_match", background=palette["current_diff"], foreground=palette["text"])
         dark = sum(int(palette["content"][i:i + 2], 16) for i in (1, 3, 5)) < 330
         readable_check_style(self, tkfont.nametofont('TkDefaultFont'), dark, 'Preview')
         colors = {
@@ -1377,12 +1384,58 @@ class PreviewPage(tk.Frame):
     def activate(self) -> None:
         self.host.activate(); self.text.focus_set()
 
+    def _stop_folder(self):
+        if self._folder_task is not None:
+            self._folder_task.set()
+            self._folder_task = None
+
+    def _read_folder(self, probe=False):
+        if self._folder_task is not None: return
+        path = self.path
+        cancel = self._folder_task = threading.Event()
+        result = queue.SimpleQueue()
+        if not probe:
+            self.status.configure(text=tr('Scanning…  Esc cancels'))
+        def worker():
+            rows = []
+            try:
+                with os.scandir(path) as entries:
+                    for entry in entries:
+                        if cancel.is_set(): return
+                        try: info = entry.stat(follow_symlinks=False)
+                        except FileNotFoundError: continue
+                        rows.append((not statlib.S_ISDIR(info.st_mode), entry.name,
+                                     info.st_mtime_ns, info.st_size))
+                rows.sort(key=lambda row:(row[0],row[1].casefold()))
+                result.put((rows,None))
+            except OSError as exc:
+                result.put((None,exc))
+        def poll():
+            if self._folder_task is not cancel: return
+            try: rows,error=result.get_nowait()
+            except queue.Empty:
+                schedule_owned_after(self,'folder-read',40,poll)
+                return
+            self._folder_task=None
+            if error:
+                preview_diagnostic(self,'preview.read.failed',exc=error)
+                self.status.configure(text=tr('Cannot preview file')+' — '+path.name)
+                return
+            if probe and rows==self._signature: return
+            self._signature=rows
+            content = f"{tr('Folder')}: {path}\n\n" + "\n".join(
+                ("       " if file else "[DIR]  ") + name for file,name,*_ in rows)
+            self.text.configure(state='normal')
+            self.text.delete('1.0','end');self.text.insert('1.0',content)
+            self.text.configure(state='disabled')
+            self.status.configure(text=tr('Folder view')+f' · {len(rows):,}')
+            self.find_all()
+        threading.Thread(target=worker,daemon=True,name='PFC-Folder-Preview').start()
+        poll()
+
     def _path_signature(self):
         try:
             path = self.path
-            if path.is_dir():
-                return tuple(sorted((item.name, item.stat().st_mtime_ns, item.stat().st_size)
-                                    for item in path.iterdir()))
             stat = path.stat(); return stat.st_mtime_ns, stat.st_size
         except OSError:
             return None
@@ -1405,12 +1458,17 @@ class PreviewPage(tk.Frame):
                 self._md_last_probe=time.monotonic();self._queue_markdown(probe=True)
             if self.winfo_exists(): self._schedule_refresh()
             return
+        if self._folder_view:
+            self._read_folder(probe=True)
+            self._schedule_refresh(); return
         signature = self._path_signature()
         if signature != self._signature:
             self.load()
         if self.winfo_exists(): self._schedule_refresh()
 
     def load(self) -> None:
+        self._stop_folder()
+        self._folder_view = self._plain_truncated = False
         path = self.path
         preview_diagnostic(self,'preview.load.start',path=path,mode=self.mode_values.get(self.mode_var.get(),'Auto'),
                            markdown=self.markdown_values.get(self.markdown_var.get(),'rendered'))
@@ -1437,10 +1495,11 @@ class PreviewPage(tk.Frame):
         encoding, truncated, spans = "", False, []
         try:
             if path.is_dir():
-                entries = sorted(path.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold()))
-                content = f"{tr('Folder')}: {path}\n\n" + "\n".join(
-                    ("[DIR]  " if item.is_dir() else "       ") + item.name for item in entries)
-                shown_mode = tr("Folder view")
+                self._folder_view = True
+                self.text.configure(state="disabled")
+                self.markdown_frame.pack_forget()
+                self._read_folder()
+                return
             else:
                 with regular_preview_stream(path) as (stream,info):
                     size=info.st_size
@@ -1450,7 +1509,7 @@ class PreviewPage(tk.Frame):
                     data = stream.read(limit + 1)
                 truncated = len(data) > limit; data = data[:limit]
                 if chosen == "Text":
-                    content, encoding = decode_text(data); shown_mode = tr("Text")
+                    content, encoding = decode_text(data, truncated=truncated); shown_mode = tr("Text")
                     suffix = path.suffix.casefold()
                     markdown_mode = self.markdown_values.get(self.markdown_var.get(), "rendered")
                     if self.extension_effect and suffix == ".md" and markdown_mode == "rendered":
@@ -1464,7 +1523,7 @@ class PreviewPage(tk.Frame):
                             shown_mode += ' · '+tr('Syntax highlighting limited; text and search remain available')
                 else:
                     content = render_hex(data); shown_mode = tr("Hex")
-                size = path.stat().st_size
+                self._plain_truncated = truncated
             self.text.insert("1.0", content)
             preview_diagnostic(self,'preview.text.insert.complete',characters=len(content),encoding=encoding,truncated=truncated)
             self._apply_spans(spans)
@@ -1474,7 +1533,7 @@ class PreviewPage(tk.Frame):
                 self.markdown_frame.pack(side="left", padx=(4, 0))
             else:
                 self.markdown_frame.pack_forget()
-            size = path.stat().st_size if path.is_file() else 0
+            self._signature = (info.st_mtime_ns, size)
             detail = f"{shown_mode}   {size:,} bytes"
             if encoding: detail += f"   {encoding}"
             if truncated: detail += "   Preview truncated"
@@ -1485,7 +1544,6 @@ class PreviewPage(tk.Frame):
             self.status.configure(text=tr('Cannot preview file')+' — '+path.name)
         self.text.configure(state="disabled")
         self.text.tag_raise("match"); self.text.tag_raise("current_match")
-        self._signature = self._path_signature()
         self.find_all()
 
     def set_wrap(self) -> None:
@@ -1546,11 +1604,14 @@ class PreviewPage(tk.Frame):
                 detail=tr(self.render_view.model['search_scope_notice'])+' · '+detail
             if self.render_view.model.get('truncated'):detail+=' · '+tr('Loaded portion only')
             self.status.configure(text=detail);return 'break'
-        previous_index = self.match_index
+        query = (self.search_var.get(),self.case_var.get())
+        previous_index = self.match_index if getattr(self,'_last_query',None)==query else -1
+        self._last_query = query
+        if previous_index == -1 and direction < 0: previous_index = 0
+        partial = self._plain_truncated or self._md_model.get('truncated')
         self.find_all()
         if not self.matches:
-            detail=f"{tr('No matches')}   {self.path}"
-            if self._md_model.get('truncated'):detail+='   '+tr('Loaded portion only')
+            detail=tr('Not found in loaded portion; the rest of the file was not searched') if partial else f"{tr('No matches')}   {self.path}"
             self.status.configure(text=detail); return "break"
         self.match_index = (previous_index + direction) % len(self.matches)
         start, end = self.matches[self.match_index]
@@ -1559,11 +1620,11 @@ class PreviewPage(tk.Frame):
         self.text.tag_remove("current_match", "1.0", "end")
         self.text.tag_add("current_match", start, end); self.text.see(start)
         self.status.configure(text=f"{tr('Match {current} of {total}', current=self.match_index + 1, total=len(self.matches))}   {self.path}")
-        if len(self.matches)>=5000 or self._md_model.get('truncated'):
+        if len(self.matches)>=5000 or partial:
             notices=[]
             if len(self.matches)>=5000:notices.append(tr('Showing the first 5,000 search matches'))
-            if self._md_model.get('truncated'):notices.append(tr('Loaded portion only'))
-            self.status.configure(text=self.status.cget('text')+'   '+'; '.join(notices))
+            if partial:notices.append(tr('Loaded portion only'))
+            self.status.configure(text='; '.join(notices)+' · '+self.status.cget('text'))
         return "break"
 
     def find_next(self) -> str: return self._find(1)
@@ -1588,6 +1649,7 @@ class PreviewPage(tk.Frame):
         # Also runs when construction aborts or the parent is destroyed directly.
         # ttk's Tcl autoincrement timer is not a Python after callback, and must
         # stop before its widget/interpreter disappears.
+        if self.__dict__.get('_folder_task') is not None:self._stop_folder()
         progress=self.__dict__.get('activity_progress')
         if progress is not None:
             try:progress.stop()
@@ -1640,7 +1702,7 @@ class PreviewWindow(tk.Toplevel):
         self.notebook.bind('<<NotebookTabChanged>>', self._tab_changed)
         self.notebook.bind('<Button-2>', self._middle_close)
         for sequence, action in (
-                ('<Escape>', self.close), ('<Control-w>', self.close_tab),
+                ('<Escape>', self._escape), ('<Control-w>', self.close_tab),
                 ('<Control-f>', lambda: self.active_page.focus_search()),
                 ('<F5>', lambda: self.active_page.load()),
                 ('<F3>', lambda: self.active_page.find_next()),
@@ -1687,6 +1749,20 @@ class PreviewWindow(tk.Toplevel):
         target.write_text(source,encoding='utf-8')
         self.open_paths([target],[target],target)
 
+    def _escape(self):
+        page = self.active_page
+        if page and page._folder_task is not None:
+            page._stop_folder();page._folder_view=False
+            page._signature=page._path_signature()
+            page.status.configure(text=tr('Preview canceled; press F5 to retry'))
+        elif page and (page._md_insert or page._md_queued or page._md_request):
+            page.cancel_markdown()
+        elif page and page._format_active and (page._activity_busy or page.render_view._tree_revealing
+                or page.render_view._expand_restore is not None or page._format_jobs.pending):
+            page._cancel_format_ui()
+        else:
+            self.close()
+
     def open_paths(self, files, selected_paths, selected=None):
         from tkinter import messagebox
         selected_paths = list(selected_paths)
@@ -1717,6 +1793,11 @@ class PreviewWindow(tk.Toplevel):
                 self.notebook.add(page, text=label)
                 preview_diagnostic(self,'preview.tab.added',path=path,tabs=len(self.pages))
             else:
+                if page._linked_path is not None or (page._md_request or {}).get('navigation') or (page._md_queued or {}).get('navigation'):
+                    page.cancel_markdown(quiet=True)
+                    page._linked_path=None;page._md_history.clear()
+                    page._md_boundary=Path(os.path.abspath(path)).parent
+                    page._loaded=False
                 page.files = list(files)
                 if path not in page.files: page.files.append(path)
                 page.index = page.files.index(path)

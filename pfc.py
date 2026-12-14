@@ -21,6 +21,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.": ("修正：F9 不取代資料夾，覆寫檔案前會再檢查衝突。", "修复：F9 不替换文件夹，覆盖文件前会再次检查冲突。", "수정: F9은 폴더를 교체하지 않으며 파일 교체 전 충돌을 다시 확인합니다."),
+    "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.": ("改善：內容比對、可取消的結果顯示、預覽搜尋與資料夾反應速度。", "改进：内容比较、可取消的结果显示、预览搜索与文件夹响应速度。", "개선: 내용 비교, 결과 표시 취소, 미리 보기 검색 및 폴더 응답성."),
+    "Improved: High-zoom structure keys, transfer labels and diagnostic summaries.": ("改善：高倍率下的結構欄位、複製及移動標示與診斷摘要。", "改进：高倍率下的结构字段、复制和移动标签与诊断摘要。", "개선: 고배율 구조 키, 전송 레이블 및 진단 요약."),
+    "Review and sync": ("預覽並同步", "预览并同步", "검토 및 동기화"),
+    "Type mismatch": ("類型衝突，略過", "类型冲突，跳过", "형식 충돌, 건너뜀"),
+    "Unverified": ("未驗證內容", "未验证内容", "내용 미확인"),
+    "Displaying rows: {count}": ("正在顯示第 {count} 列", "正在显示第 {count} 行", "{count}개 행 표시 중"),
+    "Replace overwrites existing files. Folders are never replaced.": ("取代會覆寫現有檔案，不會取代資料夾。", "替换会覆盖现有文件，不会替换文件夹。", "기존 파일을 덮어씁니다. 폴더는 교체하지 않습니다."),
+    "Cannot sync a type conflict or unreadable entry.": ("類型衝突或無法讀取，已略過。", "类型冲突或无法读取，已跳过。", "형식 충돌 또는 읽기 오류로 건너뛰었습니다."),
     'Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.': ('修正：以隔離、可停止等待的 Shell 子程序開啟文件，持久記錄階段、失敗及逾時。','修正：以隔离、可停止等待的 Shell 子进程打开文档，持久记录阶段、失败及超时。','수정: 격리된 대기 중지 가능 Shell 도우미로 문서를 열고 단계·실패·시간 초과를 지속 기록합니다.'),
     'Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.': ('新增：沒有致命堆疊時仍可復原未正常結束的工作階段；診斷事件／詳情分隔線可拖曳並記憶比例。','新增：没有致命堆栈时仍可恢复未正常结束的会话；诊断事件／详情分隔线可拖动并记忆比例。','추가: 치명적 덤프 없이도 비정상 종료 세션 복구 및 위치가 저장되는 진단 이벤트/상세 분할선.'),
     'Opening document': ('開啟文件','打开文档','문서 열기'),
@@ -1711,6 +1720,8 @@ _TRANSLATIONS = {
 
 import os
 import shutil
+import tempfile
+
 import ctypes
 from datetime import datetime
 from dataclasses import dataclass, field
@@ -1852,19 +1863,48 @@ def _replace_transactional(source: Path, target: Path, move: bool) -> None:
         pass  # The new item is valid; preserve the old backup rather than risking either copy.
 
 
+def _publish_sync_file(source, target, original, previous):
+    # F9 never calls copytree, rmtree or the recursive replacement transaction.
+    # A file rename cannot replace a directory, even after the last type check.
+    def check():
+        if (sync_file_state(source) != original or
+                sync_file_state(target, missing_ok=True) != previous):
+            raise OSError("File changed during sync. Compare again.")
+    check()
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".pfc-sync-", delete=False) as staging:
+        temporary = Path(staging.name)
+    try:
+        shutil.copyfile(source, temporary)
+        shutil.copystat(source, temporary)
+        check()
+        if previous is not None:
+            os.replace(temporary, target)
+        elif os.name == "nt":
+            temporary.rename(target)  # Windows refuses to overwrite on rename.
+        else:
+            os.link(temporary, target)  # Atomic no-clobber for new files.
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def transfer_items(items: list[Path], destination: Path, move: bool = False,
                    resolve_conflict: ConflictResolver | None = None,
-                   continue_on_error: bool = True) -> OperationResult:
-    destination.mkdir(parents=True, exist_ok=True)
+                   continue_on_error: bool = True, *, sync_only=False) -> OperationResult:
+    if not sync_only:
+        destination.mkdir(parents=True, exist_ok=True)
     result = OperationResult()
     for index, source in enumerate(items):
         target = destination / source.name
         try:
+            if sync_only:
+                original = sync_file_state(source)
+                previous = sync_file_state(target, missing_ok=True)
+                destination.mkdir(parents=True, exist_ok=True)
             source_resolved, target_resolved = source.resolve(), target.resolve()
             replace = False
             if source.is_dir() and source_resolved in target_resolved.parents:
                 raise OSError("A folder cannot be copied or moved into itself.")
-            if os.path.lexists(filesystem_path(target)):
+            if (previous is not None if sync_only else os.path.lexists(filesystem_path(target))):
                 action = resolve_conflict(source, target) if resolve_conflict else "replace"
                 if action == "cancel":
                     result.skipped.extend(items[index:])
@@ -1880,7 +1920,11 @@ def transfer_items(items: list[Path], destination: Path, move: bool = False,
                     replace = True
                 else:
                     raise ValueError(f"Unknown conflict action: {action}")
-            if replace:
+            if sync_only:
+                _publish_sync_file(source, target, original, previous if replace else None)
+            elif replace:
+                if source.is_dir() != target.is_dir():
+                    raise OSError("Cannot replace a folder with a file or a file with a folder.")
                 _replace_transactional(source, target, move)
             else:
                 _copy_or_move(source, target, move)
@@ -1895,9 +1939,9 @@ def transfer_items(items: list[Path], destination: Path, move: bool = False,
 
 def copy_items(items: list[Path], destination: Path,
                resolve_conflict: ConflictResolver | None = None,
-               continue_on_error: bool = True) -> OperationResult:
+               continue_on_error: bool = True, *, sync_only=False) -> OperationResult:
     return transfer_items(items, destination, move=False, resolve_conflict=resolve_conflict,
-                          continue_on_error=continue_on_error)
+                          continue_on_error=continue_on_error, sync_only=sync_only)
 
 
 def move_items(items: list[Path], destination: Path,
@@ -2983,6 +3027,9 @@ import ctypes
 import os
 import struct
 import zlib
+import threading
+import queue
+
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
@@ -3372,15 +3419,47 @@ def folder_nav_icon_png(kind: str, size: int) -> bytes:
     return _rgba_png_downsample(pixels, size, 4)
 
 
+_shell_tasks = queue.Queue(maxsize=512)
+_shell_started = False
+
+
+def _shell_worker():
+    # Only paths and bytes cross threads, never providers, widgets or Tcl images.
+    while True:
+        output, token, path, is_dir, size = _shell_tasks.get()
+        try:
+            # SHGetFileInfo needs COM on its own thread. Do not leave an STA
+            # waiting indefinitely on a Python queue without pumping messages.
+            ole = ctypes.windll.ole32 if hasattr(ctypes, "windll") else None
+            initialized = ole is not None and ole.CoInitializeEx(None, 2) >= 0
+            try:
+                data = ShellIconProvider._load_png(path, is_dir, size)
+            finally:
+                if initialized:
+                    ole.CoUninitialize()
+        except Exception:
+            data = None
+        output.put((token, data))
+        _shell_tasks.task_done()
+        del output
+
+
 class ShellIconProvider:
     """Bounded native icon cache. Widgets must retain images while displaying them."""
 
     def __init__(self, size: int = 16, text_gap: int | None = None,
-                 *, cache_limit: int = 512, latency=None) -> None:
+                 *, cache_limit: int = 512, latency=None, owner=None) -> None:
         self.size = size
         self.text_gap = max(4, round(size * 0.3)) if text_gap is None else text_gap
         self.cache_limit = max(1, cache_limit)
         self._ui_latency = latency
+        import weakref
+        self._icon_owner = weakref.ref(owner) if owner is not None else None
+        # A zoom can replace the provider before its first callback fires.
+        # Coalesce only this provider's queue, not every size on the same pane.
+        self._poll_key = object()
+        self._incoming = queue.SimpleQueue()
+        self._pending = {}
         self.cache: OrderedDict[tuple, PhotoImage] = OrderedDict()
         self.blank = PhotoImage(width=size + self.text_gap, height=size)
 
@@ -3398,7 +3477,8 @@ class ShellIconProvider:
             base_key = ('type', suffix)
         key = (base_key, overlay or '', cloud or '')
         if key not in self.cache:
-            icon = latency_call(self._ui_latency, 'Load Windows Shell icon', self._load,
+            asynchronous = self._icon_owner is not None
+            icon = None if asynchronous else latency_call(self._ui_latency, 'Load Windows Shell icon', self._load,
                                 path, is_dir, item=path, is_dir=is_dir)
             if icon is None:
                 # A transient Shell lookup failure must not hide known status
@@ -3409,20 +3489,53 @@ class ShellIconProvider:
                 icon = self._with_overlay(icon, overlay)
             icon = self._with_text_gap(icon) if icon is not None else self.blank
             if cloud and icon is not self.blank:
-                diameter,x = cloud_badge_geometry(self.size)
-                samples = []
-                for px,py in ((x+diameter//2,diameter//2),(self.size-2,max(1,diameter//3)),
-                              (x+diameter//3,max(1,diameter//3))):
-                    if not icon.transparency_get(px,py):
-                        samples.append(icon.get(px,py))
-                lighter = cloud_badge_needs_lightening(cloud,samples)
-                badge = PhotoImage(data=base64.b64encode(cloud_badge_png(diameter, cloud,lighter)).decode('ascii'), format='png')
-                icon.tk.call(str(icon), 'copy', str(badge), '-to', x, 0, '-compositingrule', 'overlay')
+                self._cloud_overlay(icon,cloud)
             self.cache[key] = icon
+            if asynchronous and len(self._pending)<_shell_tasks.maxsize:
+                self._request_icon(path, is_dir, key, icon)
         self.cache.move_to_end(key)
         while len(self.cache) > self.cache_limit:
             self.cache.popitem(last=False)
         return self.cache[key]
+
+    def _request_icon(self, path, is_dir, key, placeholder):
+        global _shell_started
+        if not _shell_started:
+            for _ in range(2):
+                threading.Thread(target=_shell_worker,daemon=True,name="PFC-Shell-Icon").start()
+            _shell_started=True
+        token = object()
+        try:_shell_tasks.put_nowait((self._incoming,token,path,is_dir,self.size))
+        except queue.Full:return
+        if not self._pending:
+            schedule_owned_after(self._icon_owner(), self._poll_key, 30, self._finish_icons)
+        self._pending[token]=(key,placeholder)
+
+    def _finish_icons(self):
+        for _ in range(20):
+            try:token,data=self._incoming.get_nowait()
+            except queue.Empty:break
+            key,placeholder=self._pending.pop(token)
+            if not data:continue
+            icon=PhotoImage(data=data,format="png")
+            if key[1]:icon=self._with_overlay(icon,key[1])
+            icon = self._with_text_gap(icon)
+            if key[2]:self._cloud_overlay(icon,key[2])
+            # Pin the result to this image, never to a potentially reused row.
+            placeholder.tk.call(str(placeholder),'copy',str(icon),'-compositingrule','set')
+        if self._pending:
+            schedule_owned_after(self._icon_owner(), self._poll_key, 30, self._finish_icons)
+
+    def _cloud_overlay(self,icon,cloud):
+        diameter,x = cloud_badge_geometry(self.size)
+        samples = []
+        for px,py in ((x+diameter//2,diameter//2),(self.size-2,max(1,diameter//3)),
+                      (x+diameter//3,max(1,diameter//3))):
+            if not icon.transparency_get(px,py):
+                samples.append(icon.get(px,py))
+        lighter = cloud_badge_needs_lightening(cloud,samples)
+        badge = PhotoImage(data=base64.b64encode(cloud_badge_png(diameter, cloud,lighter)).decode('ascii'), format='png')
+        icon.tk.call(str(icon), 'copy', str(badge), '-to', x, 0, '-compositingrule', 'overlay')
 
     def _with_overlay(self, icon: PhotoImage, overlay: str, compact=False) -> PhotoImage:
         result = PhotoImage(width=self.size, height=self.size)
@@ -3443,6 +3556,11 @@ class ShellIconProvider:
         return padded
 
     def _load(self, path: Path, is_dir: bool) -> PhotoImage | None:
+        data = self._load_png(path,is_dir,self.size)
+        return PhotoImage(data=data,format="png") if data else None
+
+    @staticmethod
+    def _load_png(path, is_dir, size):
         shell32, user32, gdi32 = ctypes.windll.shell32, ctypes.windll.user32, ctypes.windll.gdi32
         shell32.SHGetFileInfoW.restype = ctypes.c_size_t
         shell32.SHGetFileInfoW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.POINTER(_SHFILEINFO), ctypes.c_uint, ctypes.c_uint]
@@ -3483,8 +3601,8 @@ class ShellIconProvider:
                 return None
             bitmap_info = _BITMAPINFO()
             bitmap_info.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
-            bitmap_info.bmiHeader.biWidth = self.size
-            bitmap_info.bmiHeader.biHeight = -self.size
+            bitmap_info.bmiHeader.biWidth = size
+            bitmap_info.bmiHeader.biHeight = -size
             bitmap_info.bmiHeader.biPlanes = 1
             bitmap_info.bmiHeader.biBitCount = 32
             bitmap_info.bmiHeader.biCompression = 0
@@ -3497,11 +3615,11 @@ class ShellIconProvider:
             if not old or old == HGDI_ERROR:
                 old = None
                 return None
-            ctypes.memset(bits.value, 0, self.size * self.size * 4)
+            ctypes.memset(bits.value, 0, size * size * 4)
             if not user32.DrawIconEx(
-                    memory, 0, 0, info.hIcon, self.size, self.size, 0, None, 0x3):
+                    memory, 0, 0, info.hIcon, size, size, 0, None, 0x3):
                 return None
-            raw = ctypes.string_at(bits.value, self.size * self.size * 4)
+            raw = ctypes.string_at(bits.value, size * size * 4)
         finally:
             if old and memory:
                 gdi32.SelectObject(memory, old)
@@ -3515,8 +3633,8 @@ class ShellIconProvider:
         if raw is None:
             return None
         try:
-            encoded = base64.b64encode(_png_from_bgra(raw, self.size)).decode("ascii")
-            return PhotoImage(data=encoded, format="png")
+            encoded = base64.b64encode(_png_from_bgra(raw, size)).decode("ascii")
+            return encoded
         except Exception:
             return None
 
@@ -6541,7 +6659,8 @@ from tkinter import ttk
 
 
 class SizeUnitCells:
-    def __init__(self, pane):
+    def __init__(self, pane, shorten=None):
+        self.shorten = shorten
         self.pane, self.tree = pane, pane.tree
         self.pending = None
         self.closed = False
@@ -6600,8 +6719,11 @@ class SizeUnitCells:
         self.pending = None
         if self.closed:
             return
-        if (not self.tree.winfo_ismapped() or 'size' not in self.tree.cget('displaycolumns')
-                or not self.pane.winfo_toplevel().size_emphasis_var.get()):
+        emphasis = ('size' in self.tree.cget('displaycolumns')
+                    and self.pane.winfo_toplevel().size_emphasis_var.get())
+        compact = (self.shorten and self.pane.mode == 'files' and self.pane.view_mode == 'list'
+                   and self.tree.column('#0','width') < self.font.measure('M'*16))
+        if not self.tree.winfo_ismapped() or not (emphasis or compact):
             self.hide()
             return
         font = self.font
@@ -6619,12 +6741,54 @@ class SizeUnitCells:
                 y += 1
                 continue
             seen.add(iid)
-            box = self.tree.bbox(iid, "size")
+            # Fit only visible labels. Keep original tree text for copying,
+            # searching, keyboard navigation and the selected-name marquee.
+            if compact and iid != self.pane.name_marquee.item:
+                label = self.tree.item(iid,'text')
+                bounds = self.pane.name_marquee.text_bounds(iid)
+                if bounds and self.font.measure(label)>bounds[2]:
+                    x,top,w,h=bounds
+                    ext = self.tree.set(iid,'ext') if 'ext' in self.tree.cget('displaycolumns') else ''
+                    if ext and label.casefold().endswith('.'+ext.casefold()):
+                        label = label[:-(len(ext)+1)]
+                    states = (("selected",) if iid in selected else ()) + (("focus",) if focused else ())
+                    cell=self._cell(used);used+=1
+                    cell.configure(background=style.lookup(name,'background',states) or 'white')
+                    cell.itemconfigure('unit',text='')
+                    cell.coords('number',1,h/2)
+                    cell.itemconfigure('number',anchor='w',text=self.shorten(label,w-4,self.font.measure),
+                                       font=self.font,fill=style.lookup(name,'foreground',states) or 'black')
+                    cell.place(x=x,y=top,width=w,height=h)
+                    cell.tk.call('raise',cell._w)
+            box = self.tree.bbox(iid, "size" if emphasis else "#0")
             if not box:
                 y += 1
                 continue
             x, top, cell_width, row_height = box
             y = top + row_height
+            if compact and 'modified' in self.tree.cget('displaycolumns'):
+                date_box = self.tree.bbox(iid,'modified')
+                if date_box and 0 <= date_box[0] < width < date_box[0]+date_box[2]:
+                    # Show a whole date when time overflows. Horizontal
+                    # scrolling still reveals the unmodified timestamp.
+                    date = self.tree.set(iid,'modified').partition(' ')[0]
+                    w = width-date_box[0]-14
+                    if date and self.font.measure(date)>w:
+                        parts=date.split('/')
+                        if len(parts)==3:
+                            parts=[part[2:] if len(part)==4 else part for part in parts]
+                            date='/'.join(parts)
+                    if date and self.font.measure(date)<=w:
+                        states = (("selected",) if iid in selected else ()) + (("focus",) if focused else ())
+                        cell=self._cell(used);used+=1
+                        cell.configure(background=style.lookup(name,'background',states) or 'white')
+                        cell.itemconfigure('unit',text='')
+                        cell.coords('number',7,(row_height-2)/2)
+                        cell.itemconfigure('number',anchor='w',text=date,font=self.font,
+                                           fill=style.lookup(name,'foreground',states) or 'black')
+                        cell.place(x=date_box[0]+1,y=top+1,width=w+12,height=row_height-2)
+                        cell.tk.call('raise',cell._w)
+            if not emphasis:continue
             text = self.tree.set(iid, "size")
             number, _, unit = text.rpartition(" ")
             if unit not in ("GB", "TB") or x < 0 or x+cell_width > width or top < 0:
@@ -6642,7 +6806,7 @@ class SizeUnitCells:
             cell.coords('unit', right, (row_height-2)/2)
             cell.itemconfigure('unit', text=unit, font=self.bold, fill=red if unit == "TB" else fg)
             cell.coords('number', right-self.bold.measure(unit), (row_height-2)/2)
-            cell.itemconfigure('number', text=number+" ", font=font, fill=fg)
+            cell.itemconfigure('number', anchor='e', text=number+" ", font=font, fill=fg)
             cell.place(x=x+1, y=top+1, width=max(1, cell_width-2), height=max(1, row_height-2))
             cell.tk.call("raise", cell._w)
         for cell in self.cells[used:]:
@@ -7777,11 +7941,30 @@ from pathlib import Path
 DEFAULT_COMPARE_EXCLUDES = '.git;.svn;node_modules;.venv;__pycache__'
 
 
-def compare_path_blocked(path):
-    info = Path(path).lstat()
+def _blocked_compare_info(info):
     # Do not follow junctions, symlinks, cloud placeholders or special devices.
     return (stat.S_ISLNK(info.st_mode) or not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode))
             or bool(getattr(info, 'st_file_attributes', 0) & (0x400 | 0x1000 | 0x40000 | 0x400000)))
+
+
+def compare_path_blocked(path):
+    return _blocked_compare_info(Path(path).lstat())
+
+
+def sync_file_state(path, *, missing_ok=False):
+    """Validate every component without accepting a link as a directory."""
+    path = Path(path).absolute()
+    for part in (*reversed(path.parents), path):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            if missing_ok:
+                return None
+            raise
+        required = stat.S_ISREG if part == path else stat.S_ISDIR
+        if _blocked_compare_info(info) or not required(info.st_mode):
+            raise OSError("Sync requires ordinary files and folders. Compare again.")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
 class WorkflowRecords:
@@ -7832,16 +8015,25 @@ def compare_excluded(relative, patterns):
                for rule in rules)
 
 
-def compare_sync_plans(rows, actions, left_root, right_root, left_read_only=False, right_read_only=False):
+def compare_sync_plans(rows, actions, left_root, right_root, left_read_only=False, right_read_only=False,
+                       *, cancelled=lambda:False):
     """Only individually scanned files. Never copy a directory recursively.
 
     This is essential: a recursive directory copy would silently reintroduce
     excluded files, cloud placeholders and new unreviewed children.
     """
+    if not isinstance(rows, (tuple,list)):
+        rows = list(rows)
     choices = {os.path.normcase(str(Path(key))): value for key, value in actions.items()}
+    blocked = {Path(key) for status,key,*_ in rows if status in ('Type mismatch','Unknown')}
     plans = []
-    for _status, key, left, right in rows:
+    for status, key, left, right in rows:
+        if cancelled():return []
         relative = Path(key)
+        if (status in ('Type mismatch', 'Unknown') or relative.anchor or
+                '..' in relative.parts or not relative.name or
+                any(parent in blocked for parent in relative.parents)):
+            continue
         action = choices.get(os.path.normcase(str(relative)))
         if action is None:
             # Probe only ancestors, not every selected row: selecting 10,000
@@ -7855,8 +8047,10 @@ def compare_sync_plans(rows, actions, left_root, right_root, left_read_only=Fals
             source, target = right, Path(left_root) / key
         else:
             continue
-        if not compare_path_blocked(source) and source.is_file():
+        if source.name == target.name and not compare_path_blocked(source) and source.is_file():
             destination_root = Path(right_root) if action == 'right' else Path(left_root)
+            if target.exists() and not target.is_file():
+                continue
             ancestors = [target] + list(target.parents)
             if any((p.exists() or p.is_symlink()) and compare_path_blocked(p) for p in ancestors
                    if p == destination_root or destination_root in p.parents):
@@ -8326,10 +8520,13 @@ def diagnostic_summary(row):
     runtime=row.get('runtime',{})
     if runtime:
         lines.append('Runtime: '+' · '.join(str(runtime[k]) for k in ('python','platform','machine','tk') if k in runtime))
-    if frames:
+    events=row.get('events',[])
+    if frames and len(events)>1:
+        if len(frames)>1:
+            lines.append("Caller · "+str(frames[-2].get('function','?')))
+    elif frames:
         for frame in reversed(frames[-3:-1]):
             lines.append('  '+str(frame.get('module','?'))+':'+str(frame.get('line','?'))+' · '+str(frame.get('function','?')))
-    events=row.get('events',[])
     if not row.get('latency'):
         lines.append(('Same incident: '+' → '.join(events)) if len(events)>1 else 'Event: '+str(row.get('event','—')))
     lines.append('Incident: '+str(row.get('incident','—')))
@@ -9398,7 +9595,6 @@ from tkinter import ttk
 
 
 
-
 class SyncProgress(tk.Toplevel):
     def __init__(self, master, plans, resolver, continue_errors):
         super().__init__(master)
@@ -9442,14 +9638,9 @@ class SyncProgress(tk.Toplevel):
                     try:
                         # Never execute an out-of-date plan as a recursive copy
                         # or traverse a replacement link in its destination.
-                        if compare_path_blocked(source) or not source.is_file():
-                            raise OSError('The scanned source is no longer an ordinary file.')
                         if source.name != target.name:
                             raise OSError('Source and target spelling differ. Rename explicitly before copying.')
-                        for parent in [target]+list(target.parents):
-                            if (parent.exists() or parent.is_symlink()) and compare_path_blocked(parent):
-                                raise OSError('Linked/cloud destinations are not supported by this copy plan.')
-                        partial = copy_items([source],target.parent,conflict,continue_errors)
+                        partial = copy_items([source],target.parent,conflict,continue_errors,sync_only=True)
                     except (OSError, ValueError) as exc:
                         partial = OperationResult(failures=[OperationFailure(source,target,str(exc))])
                     result.completed.extend(partial.completed); result.skipped.extend(partial.skipped)
@@ -9464,6 +9655,7 @@ class SyncProgress(tk.Toplevel):
         self.worker.start();self._poll_job=self.after(40,self.poll)
 
     def destroy(self):
+        self.cancelled.set()
         if self._poll_job is not None:self.after_cancel(self._poll_job);self._poll_job=None
         super().destroy()
 
@@ -14854,6 +15046,8 @@ import queue
 import subprocess
 import tempfile
 import threading
+import time
+import stat
 import unicodedata
 from pathlib import Path
 import tkinter as tk
@@ -14966,7 +15160,7 @@ def file_hash(path: Path, cancelled=lambda: False) -> str:
     return digest.hexdigest()
 
 
-def text_files_equivalent(left: Path, right: Path) -> bool:
+def text_files_equivalent(left: Path, right: Path, cancelled=lambda: False) -> bool:
     """Compare visible text while ignoring non-printing representation details.
 
     This intentionally ignores BOMs, CRLF/LF choice, Unicode composition,
@@ -14980,15 +15174,24 @@ def text_files_equivalent(left: Path, right: Path) -> bool:
             return False
 
         def normalized(path: Path) -> tuple[str, ...]:
-            data = path.read_bytes()
+            data = bytearray()
+            with path.open('rb') as stream:
+                while chunk := stream.read(1024 * 1024):
+                    if cancelled() or len(data) + len(chunk) > 64 * 1024 * 1024:
+                        raise OSError('Text comparison interrupted')
+                    data.extend(chunk)
             if data.startswith((b"\xff\xfe", b"\xfe\xff")):
                 text = data.decode("utf-16")
             else:
                 text = data.decode("utf-8-sig")
             text = unicodedata.normalize("NFC", text).replace("\u00a0", " ")
-            text = "".join(character for character in text
-                           if character in {"\n", "\r", "\t"} or
-                           unicodedata.category(character) not in {"Cc", "Cf"})
+            parts = []
+            for start in range(0, len(text), 65536):
+                if cancelled(): raise OSError('Comparison cancelled')
+                parts.append("".join(c for c in text[start:start+65536]
+                                     if c in {"\n", "\r", "\t"} or
+                                     unicodedata.category(c) not in {"Cc", "Cf"}))
+            text = "".join(parts)
             return tuple(line.rstrip(" \t") for line in text.splitlines())
 
         return normalized(left) == normalized(right)
@@ -15445,7 +15648,11 @@ class SideBySideText(ttk.Frame):
         self.find_status.configure(text=tr("{count} match(es)", count=len(self.matches)) if needle else "")
 
     def _find(self, direction):
-        previous = self.match_index; self.find_all()
+        query = (self.search_var.get(), self.case_var.get())
+        previous = self.match_index if getattr(self,'_find_query',None)==query else -1
+        self._find_query = query
+        if previous < 0 and direction < 0: previous = 0
+        self.find_all()
         if not self.matches: return "break"
         self.match_index = (previous + direction) % len(self.matches)
         for widget in (self.left, self.right): widget.tag_remove("current_match", "1.0", "end")
@@ -15701,8 +15908,8 @@ class BinaryCompare(ttk.Frame):
         self.view.apply_scale(scale)
 
 
-def folder_rows(left: Path, right: Path, recursive=True, masks="*", by_content=False,
-                ignore_invisible_text=False, cancelled=lambda: False, excludes=''):
+def folder_rows(left: Path, right: Path, recursive=True, masks="*", by_content=True,
+                ignore_invisible_text=False, cancelled=lambda: False, excludes='', metadata=None):
     patterns = [item.strip() for item in masks.split(";") if item.strip()] or ["*"]
     def collect(root):
         if recursive:
@@ -15744,24 +15951,29 @@ def folder_rows(left: Path, right: Path, recursive=True, masks="*", by_content=F
         a, b = left_items.get(key), right_items.get(key)
         display = str((a.relative_to(left) if a else b.relative_to(right)))
         try:
-            if any(compare_path_blocked(p) for p in (a, b) if p is not None): status = 'Unknown'
+            info = {p:p.lstat() for p in (a,b) if p is not None}
+            if metadata is not None:
+                for p, entry in info.items():
+                    folder = stat.S_ISDIR(entry.st_mode)
+                    detail = "<DIR>" if folder else f"{entry.st_size:,} B  {modified_text(entry.st_mtime).replace('/', '-')}"
+                    metadata[p] = (detail, (2 if folder else 1, entry.st_size, entry.st_mtime_ns))
+            if any(_blocked_compare_info(entry) for entry in info.values()): status = 'Unknown'
             elif a is None: status = "Right only"
             elif b is None: status = "Left only"
-            elif a.is_dir() != b.is_dir(): status = "Type mismatch"
-            elif a.is_dir(): status = "Identical"
+            elif stat.S_ISDIR(info[a].st_mode) != stat.S_ISDIR(info[b].st_mode): status = "Type mismatch"
+            elif stat.S_ISDIR(info[a].st_mode): status = "Identical"
             else:
-                a_stat, b_stat = a.stat(), b.stat()
-                if ignore_invisible_text and text_files_equivalent(a, b):
+                a_stat, b_stat = info[a], info[b]
+                same_size = a_stat.st_size == b_stat.st_size
+                check_text = ignore_invisible_text and a.suffix.casefold() in TEXT_SUFFIXES
+                if same_size and (by_content or check_text) and file_hash(a, cancelled) == file_hash(b, cancelled):
                     status = "Identical"
-                elif a_stat.st_size != b_stat.st_size:
+                elif check_text and text_files_equivalent(a, b, cancelled):
+                    status = "Text equivalent"
+                elif not same_size:
                     status = "Different"
-                elif by_content and file_hash(a, cancelled) == file_hash(b, cancelled):
-                    status = "Identical"
-                elif by_content:
-                    status = "Left newer" if a_stat.st_mtime_ns > b_stat.st_mtime_ns else (
-                        "Right newer" if b_stat.st_mtime_ns > a_stat.st_mtime_ns else "Different")
                 elif a_stat.st_mtime_ns == b_stat.st_mtime_ns:
-                    status = "Identical"
+                    status = "Different" if by_content or check_text else "Unverified"
                 else:
                     status = "Left newer" if a_stat.st_mtime_ns > b_stat.st_mtime_ns else "Right newer"
         except OSError:
@@ -15777,26 +15989,43 @@ class SyncPlanDialog(tk.Toplevel):
         self.geometry("1000x560"); self.minsize(680, 380); self.transient(parent)
         ttk.Label(self, text=tr("Review all {count} copy operation(s)", count=len(plans)),
                   font="TkHeadingFont", padding=(8, 8, 8, 2)).pack(anchor="w")
-        ttk.Label(self, text=tr("Copy only — no files or folders will be deleted."),
-                  padding=(8, 0, 8, 6)).pack(anchor="w")
+        warning = ttk.Label(self, text=tr("Replace overwrites existing files. Folders are never replaced."),
+                            padding=(8, 0, 8, 6))
+        warning.pack(fill="x")
+        warning.bind("<Configure>", lambda e: warning.configure(wraplength=max(160,e.width-24)))
         self.tree = ttk.Treeview(self, columns=("source", "destination"), show="headings")
         self.tree.heading("source", text=tr("Source")); self.tree.heading("destination", text=tr("Destination"))
         self.tree.column("source", width=470); self.tree.column("destination", width=470)
-        for source, target in plans:
-            self.tree.insert("", "end", values=(str(source), str(target)))
+        self.ready = False
         scroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
+        buttons = ttk.Frame(self, padding=8); buttons.pack(side="bottom",fill="x")
+        horizontal = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
+        horizontal.pack(side="bottom",fill="x")
+        self.tree.configure(xscrollcommand=horizontal.set)
         scroll.pack(side="right", fill="y", padx=(0, 8)); self.tree.pack(fill="both", expand=True, padx=(8, 0))
-        buttons = ttk.Frame(self, padding=8); buttons.pack(fill="x")
-        ttk.Button(buttons, text=tr("Cancel"), command=self.cancel).pack(side="right")
+        cancel = ttk.Button(buttons, text=tr("Cancel"), command=self.cancel)
+        cancel.pack(side="right")
         execute = ttk.Button(buttons, text=tr("Execute Copy Plan"), command=self.execute)
         execute.pack(side="right", padx=(0, 4))
         self.bind("<Escape>", lambda _event: self.cancel())
         self.bind("<Control-Return>", lambda _event: self.execute())
         self.protocol("WM_DELETE_WINDOW", self.cancel)
-        self.grab_set(); self.lift(); self.focus_force(); execute.focus_set()
+        self.grab_set(); self.lift(); self.focus_force(); cancel.focus_set()
+        execute.state(['disabled'])
+        def fill(start=0):
+            stop = min(len(plans), start+150)
+            for source, target in plans[start:stop]:
+                self.tree.insert("", "end", values=(str(source), str(target)))
+            if stop < len(plans):
+                schedule_owned_after(self,'review',5,lambda:fill(stop))
+            else:
+                self.ready = True
+                execute.state(['!disabled'])
+        fill()
 
     def execute(self):
+        if not self.ready: return
         self.result = True; self.destroy()
 
     def cancel(self):
@@ -15822,10 +16051,10 @@ class _FolderCompareLogic(ttk.Frame):
 
     DIFF_FILTERS = {
         "all": None,
-        "differences": {"Different", "Type mismatch", "Unknown", "Left newer", "Right newer",
+        "differences": {"Different", "Type mismatch", "Unknown", "Unverified", "Left newer", "Right newer",
                         "Left only", "Right only"},
-        "no_orphans": {"Identical", "Different", "Type mismatch", "Unknown", "Left newer", "Right newer"},
-        "differences_no_orphans": {"Different", "Type mismatch", "Unknown", "Left newer", "Right newer"},
+        "no_orphans": {"Identical", "Text equivalent", "Different", "Type mismatch", "Unknown", "Unverified", "Left newer", "Right newer"},
+        "differences_no_orphans": {"Different", "Type mismatch", "Unknown", "Unverified", "Left newer", "Right newer"},
         "orphans": {"Left only", "Right only"},
         "left_newer": {"Left newer"},
         "right_newer": {"Right newer"},
@@ -16132,58 +16361,74 @@ class _FolderCompareLogic(ttk.Frame):
         self._scan_rules = dict(recursive=recursive, masks=masks, by_content=by_content,
                                 ignore_invisible_text=text_equivalent, excludes=excludes)
         self._scan_complete = False
+        self._render_job = None
+        self._rendering = False
+        self._sync_state()
         left_root, right_root = self.left_root, self.right_root
         cancel = self._cancel_event
         results = self._scan_queue  # Worker must never own/finalize Tk widgets.
         def worker():
             try:
+                metadata = {}
                 rows = list(folder_rows(left_root, right_root, recursive, masks, by_content,
-                                        text_equivalent, cancel.is_set, excludes))
-                results.put((cancel, rows, None))
-            except OSError as exc:
-                results.put((cancel, [], str(exc)))
+                                        text_equivalent, cancel.is_set, excludes, metadata))
+                results.put((cancel, rows, metadata, None))
+            except Exception as exc:
+                results.put((cancel, [], {}, str(exc) or type(exc).__name__))
         threading.Thread(target=worker, daemon=True).start()
         schedule_owned_after(self,'scan-poll',60,self._poll_scan)
         return "break"
 
     def _poll_scan(self):
         try:
-            cancel, rows, error = self._scan_queue.get_nowait()
+            cancel, rows, metadata, error = self._scan_queue.get_nowait()
         except queue.Empty:
             if self.winfo_exists() and self._scanning:schedule_owned_after(self,'scan-poll',60,self._poll_scan)
             return
         if cancel is not self._cancel_event:
             if self.winfo_exists() and self._scanning:schedule_owned_after(self,'scan-poll',60,self._poll_scan)
             return
-        self._scanning = False
-        if hasattr(self,'activity_progress'):
-            self.activity_progress.stop();self.activity_progress.pack_forget()
-            self.scan_cancel_button.state(['disabled'])
-        if cancel.is_set():
-            self.scan_status.configure(text=tr("Scan cancelled"))
-            return
+        if cancel.is_set(): return
         if error:
+            self.cancel_scan()
             self.scan_status.configure(text=tr("Scan failed"))
             messagebox.showerror(tr("Folder Compare"), error, parent=self)
             return
         self.rows, self.actions = rows, {}
-        self._scan_complete = True
-        different = sum(status != "Identical" for status, *_rest in rows)
-        self.scan_status.configure(text=tr('Comparison complete')+' — '+tr("{count} item(s), {different} different",
-                                           count=len(rows), different=different))
+        self._full_details = {path:value[0] for path,value in metadata.items()}
+        self._sort_details = {path:value[1] for path,value in metadata.items()}
+        self._rendering = True
         self.populate()
-        children = tuple(self._all_tree_items())
-        if children:
+
+    def _finish_scan(self, select_first=True):
+        self._scanning = False
+        self._scan_complete = True
+        self.activity_progress.stop(); self.activity_progress.pack_forget()
+        self.scan_cancel_button.state(['disabled'])
+        counts = {}
+        for status, *_ in self.rows:
+            counts[status] = counts.get(status, 0) + 1
+        different = len(self.rows) - sum(counts.get(k,0) for k in ('Identical','Text equivalent','Unverified','Unknown'))
+        summary = tr("{count} item(s), {different} different",count=len(self.rows),different=different)
+        for status in ('Type mismatch','Unknown','Unverified','Text equivalent'):
+            if counts.get(status): summary += f" · {tr(status)}: {counts[status]}"
+        self.scan_status.configure(text=tr('Comparison complete')+' — '+summary
+                                   if self.scan_rules()==self._scan_rules else tr('Rules changed — press Compare'))
+        children = self.tree.get_children()
+        if select_first and children:
             self.tree.selection_set(children[0]); self.tree.focus(children[0]); self.tree.see(children[0])
-        self.tree.focus_set()
+        if select_first:self.tree.focus_set()
 
     def cancel_scan(self):
-        if not self._scanning:
+        if not self._scanning and not getattr(self,'_rendering',False):
             return False
-        self._cancel_event.set(); self._scanning = False
-        if hasattr(self,'activity_progress'):
-            self.activity_progress.stop();self.activity_progress.pack_forget()
-            self.scan_cancel_button.state(['disabled'])
+        self._cancel_event.set(); self._scanning = self._scan_complete = self._rendering = False
+        self._render_job = None
+        self.rows, self.actions = [], {}
+        self._full_details = {}; self._sort_details = {}
+        self.populate()
+        self.activity_progress.stop();self.activity_progress.pack_forget()
+        self.scan_cancel_button.state(['disabled'])
         self.scan_status.configure(text=tr("Scan cancelled"))
         return True
 
@@ -16292,13 +16537,39 @@ class _FolderCompareLogic(ttk.Frame):
                                    self.left_read_only, self.right_read_only)
 
     def dry_run(self):
-        if (not getattr(self, '_scan_complete', False) or self._scanning or
+        if (not getattr(self, '_scan_complete', False) or self._scanning or getattr(self,'_rendering',False) or
                 (hasattr(self, 'scan_rules') and self.scan_rules() != self._scan_rules)):
             messagebox.showinfo(tr('Safe Sync'), tr('Run Compare with the current rules before syncing.'), parent=self)
             return 'break'
-        try: plans = self._plans()
-        except OSError as exc:
-            messagebox.showerror(tr('Safe Sync'), str(exc), parent=self)
+        args = (self.rows,dict(self.actions),self.left_root,self.right_root,
+                self.left_read_only,self.right_read_only)
+        cancel=self._cancel_event
+        self._scanning=True
+        self._sync_state()
+        self.scan_status.configure(text=tr('Preparing…'))
+        self.scan_cancel_button.state(['!disabled'])
+        self.activity_progress.pack(side='right',padx=(6,0));self.activity_progress.start(30)
+        output=queue.SimpleQueue()
+        def worker():
+            try: output.put((compare_sync_plans(*args,cancelled=cancel.is_set),None))
+            except Exception as exc:output.put(([],str(exc) or type(exc).__name__))
+        def poll():
+            if cancel.is_set() or cancel is not self._cancel_event:return
+            try: plans,error=output.get_nowait()
+            except queue.Empty:
+                schedule_owned_after(self,'compare-plan',35,poll)
+                return
+            self._finish_scan(select_first=False);self._sync_state()
+            if error:
+                messagebox.showerror(tr('Safe Sync'),error,parent=self)
+            elif self.scan_rules()==self._scan_rules and args[1]==self.actions:
+                self._review_plan(plans)
+        threading.Thread(target=worker,daemon=True,name='PFC-Sync-Review').start()
+        poll()
+        return 'break'
+
+    def _review_plan(self, plans):
+        if not self._scan_complete or self._scanning:
             return 'break'
         if not plans:
             messagebox.showinfo(tr("Safe Sync"), tr("Select rows and assign Copy → or ← Copy first."), parent=self)
@@ -16386,7 +16657,7 @@ class FolderCompare(_FolderCompareLogic):
         self.session_tabs.add(self.summary, text=tr("Folder Overview"))
 
         self.recursive_var = tk.BooleanVar(value=True)
-        self.content_var = tk.BooleanVar(value=self.left_read_only or self.right_read_only)
+        self.content_var = tk.BooleanVar(value=True)
         self.text_equivalent_var = tk.BooleanVar(value=True)
         self.view_mode_var = tk.StringVar(value="all")
 
@@ -16453,7 +16724,9 @@ class FolderCompare(_FolderCompareLogic):
         self._update_toggle_buttons()
 
         status_row = ttk.Frame(self.summary, padding=(5, 3)); status_row.pack(side="bottom", fill="x")
-        sync_button = ttk.Button(status_row, text=tr("Dry Run && Sync"), command=self.dry_run)
+        self.sync_button = sync_button = ttk.Button(status_row, text=tr("Review and sync"), command=self.dry_run)
+        for var in (self.mask_var,self.exclude_var,self.recursive_var,self.content_var,self.text_equivalent_var):
+            var.trace_add('write', self._sync_state)
         sync_button.pack(side="right")
         ToolTip(sync_button,tr('Scanned files only — no automatic delete'))
         activity=ttk.Frame(self.summary,padding=(5,3));activity.pack(fill='x',before=options)
@@ -16537,12 +16810,16 @@ class FolderCompare(_FolderCompareLogic):
         self.apply_color_scheme(getattr(master.winfo_toplevel(), "palette", color_scheme("light")))
         self.start_scan()
 
+    def _sync_state(self, *_):
+        valid = (getattr(self, '_scan_complete', False) and not self._scanning
+                 and self.scan_rules() == self._scan_rules and not getattr(self,'_rendering',False))
+        self.sync_button.state(['!disabled' if valid else 'disabled'])
+
     def _trees(self):
         return (self.left_tree, self.right_tree)
 
     def _detail(self, path):
-        value = _FolderCompareLogic._detail(path)
-        self._full_details[path] = value
+        value = self._full_details.get(path, '—' if path is None else '?')
         return value.split('  ')[0] if self._compact_details else value
 
     def _responsive_columns(self):
@@ -16555,7 +16832,8 @@ class FolderCompare(_FolderCompareLogic):
         self.pair_button.configure(text=tr('Pair files') if self.winfo_width()<1000 else tr('Compare selected files'))
         changed = compact != self._compact_details
         self._compact_details = compact
-        action = max(32, round(38*self.scale))
+        action = max(round(52*self.scale), compact_compare_font(self).measure(
+            (tr('Skip') if compact else tr('Action') + ' ▼')) + 16)
         detail = min(round(205*self.scale), max(round(65*self.scale), round(width*.27))) if compact else round(205*self.scale)
         for tree in self._trees():
             tree.column('action', width=action, minwidth=action, stretch=False)
@@ -16956,32 +17234,48 @@ class FolderCompare(_FolderCompareLogic):
                             if self.item_keys.get(iid) in selected_keys])
 
     def populate(self):
+        if self._scanning and not getattr(self, '_rendering', False): return
+        job = self._render_job = self._populate_rows()
+        self._rendering = True
+        self._sync_state()
+        def advance():
+            if job is not self._render_job: return
+            deadline = time.monotonic() + .012
+            for inserted in job:
+                if inserted % 160 == 0 or time.monotonic() >= deadline:
+                    self.scan_status.configure(text=tr('Displaying rows: {count}',count=inserted))
+                    self.scan_cancel_button.state(['!disabled'])
+                    schedule_owned_after(self, 'compare-render', 4, advance)
+                    return
+            self._render_job = None
+            self._rendering = False
+            if self._scanning or getattr(self, '_scan_complete', False):
+                self._finish_scan(select_first=self._scanning)
+            self._sync_state()
+        advance()
+
+    def _populate_rows(self):
         for tree in self._trees(): tree.delete(*tree.get_children())
         self.item_paths, self.item_keys = {}, {}
         self.difference_items, self.difference_index = [], -1
         action_label = {"right": "→", "left": "←", "skip": tr("Skip")}
         allowed = self.DIFF_FILTERS.get(self.view_mode_var.get())
-        initially_visible = list(self.rows) if allowed is None else [row for row in self.rows if row[0] in allowed]
-        path_key = lambda value: os.path.normcase(str(value))
-        rows_by_key = {path_key(row[1]): row for row in self.rows}
-        needed = {path_key(row[1]) for row in initially_visible}
-        for _status, relative, _left, _right in initially_visible:
-            parent = Path(relative).parent
-            while parent != Path("."):
-                key = path_key(parent)
-                if key in rows_by_key: needed.add(key)
-                parent = parent.parent
-        visible = [row for row in self.rows if path_key(row[1]) in needed]
+        self._blocked_rows = {row[1] for row in self.rows if row[0] in ('Type mismatch','Unknown')}
+        visible = list(self.rows)
+        if allowed is not None:
+            needed = set()
+            for status, relative, *_ in self.rows:
+                if status in allowed:
+                    needed.add(os.path.normcase(relative))
+                    needed.update(os.path.normcase(str(p)) for p in Path(relative).parents)
+            visible = [row for row in self.rows if os.path.normcase(row[1]) in needed]
+        path_key = os.path.normcase
         if self.sort_column == "action":
             visible.sort(key=lambda row: self.actions.get(row[1], ""), reverse=self.sort_reverse)
         elif self.sort_column in {"left_detail", "right_detail"}:
             path_index = 2 if self.sort_column == "left_detail" else 3
             def metadata_key(row):
-                path = row[path_index]
-                if path is None: return (0, 0, 0)
-                try:
-                    stat = path.stat(); return (2 if path.is_dir() else 1, stat.st_size, stat.st_mtime_ns)
-                except OSError: return (0, 0, 0)
+                return self._sort_details.get(row[path_index], (0,0,0))
             visible.sort(key=metadata_key, reverse=self.sort_reverse)
         else:
             visible.sort(key=lambda row: row[1].casefold(), reverse=self.sort_reverse)
@@ -16993,20 +17287,23 @@ class FolderCompare(_FolderCompareLogic):
                    "orphan_right" if status == "Right only" else
                    "newer_left" if status == "Left newer" else
                    "newer_right" if status == "Right newer" else
-                   "identical" if status == "Identical" else "different")
+                   "identical" if status in ("Identical","Text equivalent") else "different")
             parent_iid = item_ids.get(path_key(Path(path).parent), "")
             action = action_label.get(self.actions.get(path), "")
-            self.left_tree.insert(parent_iid, "end", iid=iid, text=path if left is not None else "",
+            label = f"[{tr(status)}] {path}" if status in ('Type mismatch','Unknown','Unverified','Text equivalent') else path
+            self.left_tree.insert(parent_iid, "end", iid=iid, text=label if left is not None else "",
                                   open=self._expand_state,
                                   values=(action if self.actions.get(path) in {"right", "skip"} else "",
                                           self._detail(left)), tags=(tag,))
-            self.right_tree.insert(parent_iid, "end", iid=iid, text=path if right is not None else "",
+            self.right_tree.insert(parent_iid, "end", iid=iid, text=label if right is not None else "",
                                    open=self._expand_state,
                                    values=(self._detail(right),
                                            action if self.actions.get(path) in {"left", "skip"} else ""),
                                    tags=(tag,))
             item_ids[path_key(path)] = iid; self.item_paths[iid] = (left, right); self.item_keys[iid] = path
-            if status != "Identical": self.difference_items.append(iid)
+            if status not in ("Identical","Text equivalent"): self.difference_items.append(iid)
+            yield index+1
+        self.matches = []
         ordered = list(self._all_tree_items())
         row_numbers = {iid: index+1 for index, iid in enumerate(ordered)}
         difference_rows = [row_numbers[iid] for iid in self.difference_items if iid in row_numbers]
@@ -17044,7 +17341,13 @@ class FolderCompare(_FolderCompareLogic):
             self._difference(0)
 
     def find_all(self):
-        self.matches, self.match_index = [], -1; needle = self.search_var.get()
+        needle = self.search_var.get()
+        self._find_query = (needle, self.case_var.get())
+        if not needle and not self.matches:
+            self.match_index = -1
+            self.find_status.configure(text="")
+            return
+        self.matches, self.match_index = [], -1
         for iid in self._all_tree_items():
             tags = self.left_tree.item(iid, "tags")
             semantic_tags = {"orphan_left", "orphan_right", "newer_left", "newer_right",
@@ -17060,7 +17363,10 @@ class FolderCompare(_FolderCompareLogic):
         self.find_status.configure(text=tr("{count} match(es)", count=len(self.matches)) if needle else "")
 
     def _find(self, direction):
-        previous = self.match_index; self.find_all()
+        query = (self.search_var.get(), self.case_var.get())
+        previous = self.match_index if query == getattr(self,'_find_query',None) else -1
+        if previous == -1 and direction < 0: previous = 0
+        self.find_all()
         if not self.matches: return "break"
         self.match_index = (previous + direction) % len(self.matches); iid = self.matches[self.match_index]
         for tree in self._trees(): tree.item(iid, tags=(*tree.item(iid, "tags"), "current_match"))
@@ -17070,10 +17376,14 @@ class FolderCompare(_FolderCompareLogic):
         return "break"
 
     def set_action(self, action):
+        if self._scanning or getattr(self,'_rendering',False): return "break"
         selected = self._selected_items(); selected_keys = {self.item_keys.get(iid) for iid in selected}
         for iid in selected:
             left, right = self.item_paths.get(iid, (None, None)); key = self.item_keys.get(iid)
             if key is None: continue
+            if key in self._blocked_rows:
+                self.scan_status.configure(text=tr("Cannot sync a type conflict or unreadable entry."))
+                continue
             if action == "right" and left is not None and not self.right_read_only: self.actions[key] = action
             elif action == "left" and right is not None and not self.left_read_only: self.actions[key] = action
             elif action == "skip": self.actions[key] = action
@@ -39411,6 +39721,13 @@ class WrappedTreeview(ttk.Treeview):
     @staticmethod
     def _lines(text,width,font):return list(WrappedTreeview._line_chunks(text,width,font))
 
+    def _key_indent(self, depth, width):
+        # Reserve most of a narrow column for the key, not empty ancestors.
+        return min((depth+1)*self._indent, max(self._indent, int(width*.21)))
+
+    def _arrow_x(self, depth, width):
+        return self._key_indent(depth,width)-self._indent+8
+
     def _layout(self):
         self._layout_job=None;revision=self._revision;epoch=self._layout_epoch
         font=tkfont.nametofont('TkDefaultFont');line=font.metrics('linespace')
@@ -39440,7 +39757,7 @@ class WrappedTreeview(ttk.Treeview):
                 else:
                     wrapped=[]
                     for col,(value,width) in enumerate(zip(raw,widths)):
-                        width=max(20,width-12-min((depth+1)*self._indent,max(0,width-36)) if col==0 and self._hierarchical else width-12)
+                        width=max(20,width-12-self._key_indent(depth,width) if col==0 and self._hierarchical else width-12)
                         lines=[]
                         if self.wrap_cells:chunks=self._line_chunks(str(value),width,font)
                         else:
@@ -39507,12 +39824,12 @@ class WrappedTreeview(ttk.Treeview):
             if iid in selected:body.create_rectangle(0,top,max(body.winfo_width(),self._extent),top+height,fill=selected_bg,outline='')
             x=-self._left
             for column,(width,lines) in enumerate(zip(widths,wrapped)):
-                indent=min((depth+1)*self._indent,max(0,width-36)) if column==0 and self._hierarchical else 0
+                indent=self._key_indent(depth,width) if column==0 and self._hierarchical else 0
                 first=max(0,int((-top-4)//line));last=min(len(lines),int((body.winfo_height()-top)//line)+1)
                 if last>first:body.create_text(x+6+indent,top+4+first*line,text='\n'.join(lines[first:last]),anchor='nw',font=font,fill=color)
                 x+=width
             if self.get_children(iid):
-                x=min(depth*self._indent+8,max(8,widths[0]-28))-self._left;cy=top+4+line/2
+                x=self._arrow_x(depth,widths[0])-self._left;cy=top+4+line/2
                 radius=max(3,round(line*.15))
                 points=(x-radius,cy-radius,x+radius,cy-radius,x,cy+radius) if super().item(iid,'open') else (x-radius,cy-radius,x-radius,cy+radius,x+radius,cy)
                 body.create_polygon(*points,fill=color)
@@ -39527,7 +39844,7 @@ class WrappedTreeview(ttk.Treeview):
         self.focus_set();iid=self.identify_row(event.y+self._body.winfo_y())
         if not iid:return 'break'
         entry=next(r for r in self._entries if r[0]==iid)
-        arrow=min(entry[1]*self._indent+8,max(8,self.column('#0','width')-28)) if self._hierarchical else -100
+        arrow=self._arrow_x(entry[1],self.column('#0','width')) if self._hierarchical else -100
         if self.get_children(iid) and abs(event.x+self._left-arrow)<max(9,self._indent/2):self.item(iid,open=not super().item(iid,'open'))
         self.selection_set(iid);self.focus(iid);return 'break'
 
@@ -39579,7 +39896,7 @@ class WrappedTreeview(ttk.Treeview):
         if entry:
             top=entry[2];bottom=top+entry[3];height=self._body.winfo_height()
             match=self._match.get(iid)
-            if match and (match[0] in ('label','value') or isinstance(match[0],int)):
+            if entry[3]>height and match and (match[0] in ('label','value') or isinstance(match[0],int)):
                 column=match[0] if isinstance(match[0],int) else 0 if match[0]=='label' else 1
                 raw=self._display[iid][0] if self._hierarchical and column==0 else self._display[iid][1][column-(1 if self._hierarchical else 0)]
                 # Search offsets refer to the original scalar/cell, while the
@@ -40180,6 +40497,9 @@ class FormatRenderView(ttk.Frame):
 
 
 import io
+import codecs
+import threading
+import queue
 import json
 import keyword
 import os
@@ -40546,7 +40866,7 @@ def markdown_worker_main():
                     with regular_preview_stream(path) as (stream,info):
                         signature=(info.st_mtime_ns,info.st_size);data=stream.read(TEXT_LIMIT+1)
                 truncated=len(data)>TEXT_LIMIT
-                source,encoding=decode_text(data[:TEXT_LIMIT]);notice=''
+                source,encoding=decode_text(data[:TEXT_LIMIT], truncated=truncated);notice=''
                 rendered=bool(request.get('rendered'))
                 if rendered:
                     try:
@@ -40590,7 +40910,7 @@ def format_worker_main():
                 after=os.fstat(stream.fileno())
                 if request.get('operation')=='structure_search' and signature!=[after.st_mtime_ns,after.st_size]:
                     raise ValueError('File changed; reload preview before searching')
-            truncated=len(data)>limit;source,encoding=decode_text(data[:limit]);partial=''
+            truncated=len(data)>limit;source,encoding=decode_text(data[:limit], truncated=truncated);partial=''
             if truncated:
                 if request.get('rendered') and suffix in {'.jsonl','.ndjson'} and '\n' in source:
                     source=source.rsplit('\n',1)[0]+'\n';partial='Loaded first 2 MiB / complete records only; use Source for remaining data'
@@ -40651,13 +40971,15 @@ def looks_text(path: Path, sample: bytes) -> bool:
     return b"\x00" not in sample and sum(byte < 9 or 13 < byte < 32 for byte in sample) / len(sample) < 0.05
 
 
-def decode_text(data: bytes) -> tuple[str, str]:
+def decode_text(data: bytes, *, truncated=False) -> tuple[str, str]:
+    def decode(encoding, errors="strict"):
+        return codecs.getincrementaldecoder(encoding)(errors).decode(data, final=not truncated)
     if data.startswith((b"\xff\xfe\x00\x00",b"\x00\x00\xfe\xff")):
-        return data.decode("utf-32", errors="replace"), "UTF-32"
+        return decode("utf-32", errors="replace"), "UTF-32"
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return data.decode("utf-16", errors="replace"), "UTF-16"
+        return decode("utf-16", errors="replace"), "UTF-16"
     try:
-        return data.decode("utf-8-sig"), "UTF-8"
+        return decode("utf-8-sig"), "UTF-8"
     except UnicodeDecodeError:
         return data.decode("cp1252", errors="replace"), "Windows-1252"
 
@@ -40711,6 +41033,8 @@ class PreviewPage(tk.Frame):
         self._format_searching=False;self._structure_search_key=None;self._structure_match_index=-1;self._structure_match_count=0
         self._md_request=None;self._md_queued=None;self._md_insert=None
         self._md_model={};self._md_history=[];self._linked_path=None
+        self._plain_truncated=False
+        self._folder_task=None;self._folder_view=False
         self._md_boundary=Path(os.path.abspath(selected)).parent
         self._md_folded=set();self._md_poll_job=None;self._md_last_probe=0
         self._md_display_path=None;self._md_signature=None
@@ -41489,7 +41813,7 @@ class PreviewPage(tk.Frame):
                             insertbackground=palette["text"], selectbackground=palette["selection"],
                             selectforeground="#ffffff")
         self.text.tag_configure("match", background=palette["match"], foreground=palette["text"])
-        self.text.tag_configure("current_match", background=palette["current_diff"], foreground="#ffffff")
+        self.text.tag_configure("current_match", background=palette["current_diff"], foreground=palette["text"])
         dark = sum(int(palette["content"][i:i + 2], 16) for i in (1, 3, 5)) < 330
         readable_check_style(self, tkfont.nametofont('TkDefaultFont'), dark, 'Preview')
         colors = {
@@ -41556,12 +41880,58 @@ class PreviewPage(tk.Frame):
     def activate(self) -> None:
         self.host.activate(); self.text.focus_set()
 
+    def _stop_folder(self):
+        if self._folder_task is not None:
+            self._folder_task.set()
+            self._folder_task = None
+
+    def _read_folder(self, probe=False):
+        if self._folder_task is not None: return
+        path = self.path
+        cancel = self._folder_task = threading.Event()
+        result = queue.SimpleQueue()
+        if not probe:
+            self.status.configure(text=tr('Scanning…  Esc cancels'))
+        def worker():
+            rows = []
+            try:
+                with os.scandir(path) as entries:
+                    for entry in entries:
+                        if cancel.is_set(): return
+                        try: info = entry.stat(follow_symlinks=False)
+                        except FileNotFoundError: continue
+                        rows.append((not statlib.S_ISDIR(info.st_mode), entry.name,
+                                     info.st_mtime_ns, info.st_size))
+                rows.sort(key=lambda row:(row[0],row[1].casefold()))
+                result.put((rows,None))
+            except OSError as exc:
+                result.put((None,exc))
+        def poll():
+            if self._folder_task is not cancel: return
+            try: rows,error=result.get_nowait()
+            except queue.Empty:
+                schedule_owned_after(self,'folder-read',40,poll)
+                return
+            self._folder_task=None
+            if error:
+                preview_diagnostic(self,'preview.read.failed',exc=error)
+                self.status.configure(text=tr('Cannot preview file')+' — '+path.name)
+                return
+            if probe and rows==self._signature: return
+            self._signature=rows
+            content = f"{tr('Folder')}: {path}\n\n" + "\n".join(
+                ("       " if file else "[DIR]  ") + name for file,name,*_ in rows)
+            self.text.configure(state='normal')
+            self.text.delete('1.0','end');self.text.insert('1.0',content)
+            self.text.configure(state='disabled')
+            self.status.configure(text=tr('Folder view')+f' · {len(rows):,}')
+            self.find_all()
+        threading.Thread(target=worker,daemon=True,name='PFC-Folder-Preview').start()
+        poll()
+
     def _path_signature(self):
         try:
             path = self.path
-            if path.is_dir():
-                return tuple(sorted((item.name, item.stat().st_mtime_ns, item.stat().st_size)
-                                    for item in path.iterdir()))
             stat = path.stat(); return stat.st_mtime_ns, stat.st_size
         except OSError:
             return None
@@ -41584,12 +41954,17 @@ class PreviewPage(tk.Frame):
                 self._md_last_probe=time.monotonic();self._queue_markdown(probe=True)
             if self.winfo_exists(): self._schedule_refresh()
             return
+        if self._folder_view:
+            self._read_folder(probe=True)
+            self._schedule_refresh(); return
         signature = self._path_signature()
         if signature != self._signature:
             self.load()
         if self.winfo_exists(): self._schedule_refresh()
 
     def load(self) -> None:
+        self._stop_folder()
+        self._folder_view = self._plain_truncated = False
         path = self.path
         preview_diagnostic(self,'preview.load.start',path=path,mode=self.mode_values.get(self.mode_var.get(),'Auto'),
                            markdown=self.markdown_values.get(self.markdown_var.get(),'rendered'))
@@ -41616,10 +41991,11 @@ class PreviewPage(tk.Frame):
         encoding, truncated, spans = "", False, []
         try:
             if path.is_dir():
-                entries = sorted(path.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold()))
-                content = f"{tr('Folder')}: {path}\n\n" + "\n".join(
-                    ("[DIR]  " if item.is_dir() else "       ") + item.name for item in entries)
-                shown_mode = tr("Folder view")
+                self._folder_view = True
+                self.text.configure(state="disabled")
+                self.markdown_frame.pack_forget()
+                self._read_folder()
+                return
             else:
                 with regular_preview_stream(path) as (stream,info):
                     size=info.st_size
@@ -41629,7 +42005,7 @@ class PreviewPage(tk.Frame):
                     data = stream.read(limit + 1)
                 truncated = len(data) > limit; data = data[:limit]
                 if chosen == "Text":
-                    content, encoding = decode_text(data); shown_mode = tr("Text")
+                    content, encoding = decode_text(data, truncated=truncated); shown_mode = tr("Text")
                     suffix = path.suffix.casefold()
                     markdown_mode = self.markdown_values.get(self.markdown_var.get(), "rendered")
                     if self.extension_effect and suffix == ".md" and markdown_mode == "rendered":
@@ -41643,7 +42019,7 @@ class PreviewPage(tk.Frame):
                             shown_mode += ' · '+tr('Syntax highlighting limited; text and search remain available')
                 else:
                     content = render_hex(data); shown_mode = tr("Hex")
-                size = path.stat().st_size
+                self._plain_truncated = truncated
             self.text.insert("1.0", content)
             preview_diagnostic(self,'preview.text.insert.complete',characters=len(content),encoding=encoding,truncated=truncated)
             self._apply_spans(spans)
@@ -41653,7 +42029,7 @@ class PreviewPage(tk.Frame):
                 self.markdown_frame.pack(side="left", padx=(4, 0))
             else:
                 self.markdown_frame.pack_forget()
-            size = path.stat().st_size if path.is_file() else 0
+            self._signature = (info.st_mtime_ns, size)
             detail = f"{shown_mode}   {size:,} bytes"
             if encoding: detail += f"   {encoding}"
             if truncated: detail += "   Preview truncated"
@@ -41664,7 +42040,6 @@ class PreviewPage(tk.Frame):
             self.status.configure(text=tr('Cannot preview file')+' — '+path.name)
         self.text.configure(state="disabled")
         self.text.tag_raise("match"); self.text.tag_raise("current_match")
-        self._signature = self._path_signature()
         self.find_all()
 
     def set_wrap(self) -> None:
@@ -41725,11 +42100,14 @@ class PreviewPage(tk.Frame):
                 detail=tr(self.render_view.model['search_scope_notice'])+' · '+detail
             if self.render_view.model.get('truncated'):detail+=' · '+tr('Loaded portion only')
             self.status.configure(text=detail);return 'break'
-        previous_index = self.match_index
+        query = (self.search_var.get(),self.case_var.get())
+        previous_index = self.match_index if getattr(self,'_last_query',None)==query else -1
+        self._last_query = query
+        if previous_index == -1 and direction < 0: previous_index = 0
+        partial = self._plain_truncated or self._md_model.get('truncated')
         self.find_all()
         if not self.matches:
-            detail=f"{tr('No matches')}   {self.path}"
-            if self._md_model.get('truncated'):detail+='   '+tr('Loaded portion only')
+            detail=tr('Not found in loaded portion; the rest of the file was not searched') if partial else f"{tr('No matches')}   {self.path}"
             self.status.configure(text=detail); return "break"
         self.match_index = (previous_index + direction) % len(self.matches)
         start, end = self.matches[self.match_index]
@@ -41738,11 +42116,11 @@ class PreviewPage(tk.Frame):
         self.text.tag_remove("current_match", "1.0", "end")
         self.text.tag_add("current_match", start, end); self.text.see(start)
         self.status.configure(text=f"{tr('Match {current} of {total}', current=self.match_index + 1, total=len(self.matches))}   {self.path}")
-        if len(self.matches)>=5000 or self._md_model.get('truncated'):
+        if len(self.matches)>=5000 or partial:
             notices=[]
             if len(self.matches)>=5000:notices.append(tr('Showing the first 5,000 search matches'))
-            if self._md_model.get('truncated'):notices.append(tr('Loaded portion only'))
-            self.status.configure(text=self.status.cget('text')+'   '+'; '.join(notices))
+            if partial:notices.append(tr('Loaded portion only'))
+            self.status.configure(text='; '.join(notices)+' · '+self.status.cget('text'))
         return "break"
 
     def find_next(self) -> str: return self._find(1)
@@ -41767,6 +42145,7 @@ class PreviewPage(tk.Frame):
         # Also runs when construction aborts or the parent is destroyed directly.
         # ttk's Tcl autoincrement timer is not a Python after callback, and must
         # stop before its widget/interpreter disappears.
+        if self.__dict__.get('_folder_task') is not None:self._stop_folder()
         progress=self.__dict__.get('activity_progress')
         if progress is not None:
             try:progress.stop()
@@ -41819,7 +42198,7 @@ class PreviewWindow(tk.Toplevel):
         self.notebook.bind('<<NotebookTabChanged>>', self._tab_changed)
         self.notebook.bind('<Button-2>', self._middle_close)
         for sequence, action in (
-                ('<Escape>', self.close), ('<Control-w>', self.close_tab),
+                ('<Escape>', self._escape), ('<Control-w>', self.close_tab),
                 ('<Control-f>', lambda: self.active_page.focus_search()),
                 ('<F5>', lambda: self.active_page.load()),
                 ('<F3>', lambda: self.active_page.find_next()),
@@ -41866,6 +42245,20 @@ class PreviewWindow(tk.Toplevel):
         target.write_text(source,encoding='utf-8')
         self.open_paths([target],[target],target)
 
+    def _escape(self):
+        page = self.active_page
+        if page and page._folder_task is not None:
+            page._stop_folder();page._folder_view=False
+            page._signature=page._path_signature()
+            page.status.configure(text=tr('Preview canceled; press F5 to retry'))
+        elif page and (page._md_insert or page._md_queued or page._md_request):
+            page.cancel_markdown()
+        elif page and page._format_active and (page._activity_busy or page.render_view._tree_revealing
+                or page.render_view._expand_restore is not None or page._format_jobs.pending):
+            page._cancel_format_ui()
+        else:
+            self.close()
+
     def open_paths(self, files, selected_paths, selected=None):
         from tkinter import messagebox
         selected_paths = list(selected_paths)
@@ -41896,6 +42289,11 @@ class PreviewWindow(tk.Toplevel):
                 self.notebook.add(page, text=label)
                 preview_diagnostic(self,'preview.tab.added',path=path,tabs=len(self.pages))
             else:
+                if page._linked_path is not None or (page._md_request or {}).get('navigation') or (page._md_queued or {}).get('navigation'):
+                    page.cancel_markdown(quiet=True)
+                    page._linked_path=None;page._md_history.clear()
+                    page._md_boundary=Path(os.path.abspath(path)).parent
+                    page._loaded=False
                 page.files = list(files)
                 if path not in page.files: page.files.append(path)
                 page.index = page.files.index(path)
@@ -44780,7 +45178,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-__version__ = "0.19.8"
+__version__ = "0.19.9"
 
 
 
@@ -44858,6 +45256,14 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 
         def candidate(prefix_count, tail_count):
             tail_start = max(prefix_count, stem_end - tail_count)
+            # A cut through a revision must never turn 00 and 10 into the
+            # same "...0". Keep the whole token on the side that touched it.
+            for start, end, _ in identifiers:
+                if start < prefix_count < end:
+                    prefix_count = end
+                if start < tail_start < end:
+                    tail_start = start
+            tail_start = max(prefix_count, tail_start)
             pieces = [text[:prefix_count]]
             pieces.extend(value for start, end, value in identifiers
                           if start >= prefix_count and end <= tail_start)
@@ -44909,8 +45315,13 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
     return text[:left] + marker + text[-right:]
 
 # The single-file builder replaces this fallback with a fixed date literal.
-BUILD_DATE = "2026/12/02"
+BUILD_DATE = "2026/12/15"
 VERSION_HISTORY = (
+    ("v0.19.9", "2026/12/15", (
+        "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.",
+        "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.",
+        "Improved: High-zoom structure keys, transfer labels and diagnostic summaries.",
+    )),
     ("v0.19.8", "2026/12/02", (
         "Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.",
         "Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.",
@@ -45913,7 +46324,7 @@ class FilePane(ttk.Frame):
         self.heading_labels = {"name": tr("Name"), "ext": tr("Ext"), "size": tr("Size"),
                                "modified": tr("Date Modified")}
         self._ui_latency = getattr(self.winfo_toplevel(), '_ui_latency', None)
-        self.icons = ShellIconProvider(latency=self._ui_latency)
+        self.icons = ShellIconProvider(latency=self._ui_latency, owner=self)
         # Treeview stores Tcl image names, not Python references. Pin displayed
         # images independently of the bounded provider cache (and zoom changes).
         self._row_icons = {}
@@ -46007,7 +46418,7 @@ class FilePane(ttk.Frame):
         self.tree.bind("<<TreeviewOpen>>", self._tree_open)
         self._name_tooltip = TreeItemToolTip(self.tree, self._tooltip_name, delay=3000)
         self.name_marquee = NameMarquee(self)
-        self.size_units = SizeUnitCells(self)
+        self.size_units = SizeUnitCells(self, middle_ellipsize)
         self.tree.tag_configure("PFC_DROP_TARGET", background="#8ec8f0", foreground="#102b3c")
         self.quick_filter_bar = ttk.Frame(self)
         ttk.Label(self.quick_filter_bar, text=tr("Quick Filter:")).pack(side="left")
@@ -47276,7 +47687,7 @@ class FilePane(ttk.Frame):
         linespace = tkfont.nametofont("TkDefaultFont").metrics("linespace")
         icon_size = max(16, round(scaled_tree_row_height(linespace, scale) * .9))
         if self.icons.size != icon_size:
-            self.icons = ShellIconProvider(icon_size, latency=self._ui_latency)
+            self.icons = ShellIconProvider(icon_size, latency=self._ui_latency, owner=self)
         self.refresh(_reuse_listing=True)
         self._schedule_column_autosize()
 
@@ -48959,8 +49370,9 @@ class Commander(tk.Tk):
             source_tabs = visible[0]
         source_index = visible.index(source_tabs)
         target_number = transfer_target_index(source_index, len(visible)) + 1
-        self.action_bar.set_label('F5', f"F5 P{target_number} ← {tr('Copy')}", f'F5→P{target_number}')
-        self.action_bar.set_label('F6', f"F6 P{target_number} ← {tr('Move')}", f'F6→P{target_number}')
+        for key, verb in (('F5','Copy'),('F6','Move')):
+            label = f"{key} {tr(verb)} → P{target_number}"
+            self.action_bar.set_label(key, label, f"{key} {tr(verb)}→P{target_number}")
 
     def get_tab_color(self, path: Path) -> str:
         return self._tab_colors.get(str(path), "default")
@@ -50494,7 +50906,7 @@ class Commander(tk.Tk):
         super().report_callback_exception(kind, exc, tb)
 
     def show_debug_log(self):
-        win = tk.Toplevel(self); win.title(tr('Error / Warning log')); win.geometry('1000x650')
+        win = tk.Toplevel(self); win.title(tr('Error / Warning log')); win.geometry('1000x720')
         win._window_visibility=WindowVisibilityGuard(win,fit_to_monitor=True,role='Error / Warning log')
         schedule_owned_idle(win,'log-recover',win._window_visibility.recover)
         bar = ttk.Frame(win, padding=6); bar.pack(fill='x')
@@ -50541,10 +50953,8 @@ class Commander(tk.Tk):
         table.configure(yscrollcommand=scroll.set,xscrollcommand=horizontal.set)
         detail = ttk.Frame(body)
         body.add(listing,minsize=70,stretch='always');body.add(detail,minsize=100,stretch='always')
-        initialized=False
         def initialize_split():
-            nonlocal initialized
-            if initialized or not body.winfo_ismapped():return
+            if not body.winfo_ismapped():return
             try:ratio=float(self.config_data.get('diagnostics','list_ratio',fallback='.4'))
             except ValueError:ratio=.4
             ratio=max(.1,min(.9,ratio))
@@ -50552,12 +50962,15 @@ class Commander(tk.Tk):
                 wanted=round(body.winfo_height()*ratio)
                 if not self.config_data.has_option('diagnostics','list_ratio'):
                     rowheight=int(ttk.Style(self).lookup('Treeview','rowheight') or 24)
+                    height = body.winfo_height()
                     wanted=max(wanted,rowheight*5+horizontal.winfo_reqheight())
+                    lines = int((text.count('1.0','end','displaylines') or (1,))[0])
+                    required = min(12,lines+1)*tkfont.nametofont('TkTextFont').metrics('linespace')+20
+                    wanted=min(wanted,max(rowheight*4+horizontal.winfo_reqheight(),height-required))
                 body.sash_place(0,0,min(body.winfo_height()-100,wanted))
-                initialized=True
         schedule_owned_idle(win,'log-split',initialize_split)
         body.bind('<Map>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split),add='+')
-        body.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split) if not initialized else None,add='+')
+        body.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split),add='+')
         def remember_split(_event=None):
             if not self.config_data.has_section('diagnostics'):self.config_data.add_section('diagnostics')
             if body.winfo_height()>0:
@@ -50579,6 +50992,9 @@ class Commander(tk.Tk):
             else:
                 content=tr('No diagnostic log yet.')
             text.configure(state='normal'); text.delete('1.0','end'); text.insert('1.0',content); text.configure(state='disabled')
+            text.yview_moveto(0)
+            if not raw_view and not self.config_data.has_option('diagnostics','list_ratio'):
+                schedule_owned_idle(win,'log-split',initialize_split)
         table.bind('<<TreeviewSelect>>',show_details)
         def refresh():
             nonlocal rows

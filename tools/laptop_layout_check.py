@@ -100,6 +100,22 @@ with tempfile.TemporaryDirectory(prefix='pfc-laptop-') as raw:
         app.font_size_var.set('xl'); app.select_manual_font_size()
         settle(app)
         assert (app.winfo_width(), app.winfo_height()) == (1260, 650), app.geometry()
+        # Exercise the actual font metrics: the right edge of the ellipsis
+        # used to split "00" and "10" into indistinguishable "...0 release".
+        for pane in app.visible_panes():
+            text = pane.size_units
+            width = next(bounds[2] for iid in pane.tree.get_children()
+                         if (bounds := pane.name_marquee.text_bounds(iid)))
+            labels = [text.shorten(f'Engineering report {n:02} release', width-4, text.font.measure)
+                      for n in range(40)]
+            assert len(set(labels)) == 40, labels
+            assert all(f'{n:02}' in label for n, label in enumerate(labels))
+            for cell in text.cells:
+                if not cell.winfo_ismapped():
+                    continue
+                displayed = cell.itemcget('number', 'text')
+                if displayed.startswith('Eng') and displayed.endswith(' release'):
+                    assert displayed[-10:-8].isdigit(), displayed
         capture(app, '200')
         usable(app)
         app.zoom_minus.invoke(); app.zoom_minus.invoke(); settle(app)

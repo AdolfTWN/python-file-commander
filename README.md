@@ -1,6 +1,11 @@
 # Python File Commander
 
-Current code: **v0.19.8** — Windows document opening is isolated from the PFC GUI,
+Current code: **v0.19.9** — F9 compares content by default and separates text
+equivalence from byte equality. It skips file/folder conflicts, rechecks each
+replacement, and never recursively deletes folders. Review the copy plan before
+executing: Replace can overwrite existing files. Esc cancels a pending review.
+
+Since **v0.19.8**, Windows document opening is isolated from the PFC GUI,
 with durable phase/error/timeout records and recovery of unfinished sessions even
 without a fatal stack dump. The diagnostic event/detail divider is draggable and
 remembers its ratio instead of fixing the list to two rows. See

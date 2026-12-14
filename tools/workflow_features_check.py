@@ -72,7 +72,10 @@ with tempfile.TemporaryDirectory(prefix='pfc-workflows-check-') as raw:
         assert cw.current_comparison() is frame, 'saving does not destroy/rebuild the tab'
         editor.text.insert('end', 'unsaved')
         a.write_bytes(b'\xef\xbb\xbfexternal\r\n')
-        cw._auto_refresh(); settle(app)
+        # Let the registered timer fire. A direct call leaves the original
+        # timer alive after close and creates a second refresh chain.
+        scheduled=cw._refresh_job
+        until(app,lambda:cw._refresh_job!=scheduled)
         assert 'unsaved' in editor.text.get('1.0','end')
         with mock.patch.object(pfc.messagebox, 'showerror') as error:
             editor.save(); assert error.called
@@ -115,6 +118,21 @@ with tempfile.TemporaryDirectory(prefix='pfc-workflows-check-') as raw:
         with mock.patch.object(fc,'populate',side_effect=AssertionError('Direction must not rebuild rows')):
             fc.set_action('right')
         assert tuple(fc._all_tree_items())==before_items and fc.left_tree.set(iid,'action')=='→'
+        # An interrupted plan must not pop up a late confirmation or copy.
+        compare_module=sys.modules[type(fc).__module__]
+        entered=threading.Event();released=threading.Event()
+        def delayed_plan(*args, **kwargs):
+            entered.set();released.wait(4)
+            return [(a,b)]
+        original_target=b.read_bytes()
+        with mock.patch.object(compare_module,'compare_sync_plans',side_effect=delayed_plan), \
+             mock.patch.object(compare_module.SyncPlanDialog,'ask',return_value=False) as ask:
+            fc.dry_run()
+            until(app,entered.is_set)
+            assert fc.sync_button.instate(['disabled'])
+            assert fc.cancel_scan()
+            released.set();settle(app,.15)
+            assert not ask.called and not fc._scan_complete and b.read_bytes()==original_target
         fc.exclude_var.set('*.md'); fc.start_scan(); until(app, lambda: not fc._scanning)
         saved = cw.capture_session(); assert saved['rules']['excludes'] == '*.md'
         data.WorkflowRecords(app.config_data,'compare_sessions').put('Reports', saved)

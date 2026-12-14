@@ -7,6 +7,9 @@ import ctypes
 import os
 import struct
 import zlib
+import threading
+import queue
+from .flowlayout import schedule_owned_after
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
@@ -396,15 +399,47 @@ def folder_nav_icon_png(kind: str, size: int) -> bytes:
     return _rgba_png_downsample(pixels, size, 4)
 
 
+_shell_tasks = queue.Queue(maxsize=512)
+_shell_started = False
+
+
+def _shell_worker():
+    # Only paths and bytes cross threads, never providers, widgets or Tcl images.
+    while True:
+        output, token, path, is_dir, size = _shell_tasks.get()
+        try:
+            # SHGetFileInfo needs COM on its own thread. Do not leave an STA
+            # waiting indefinitely on a Python queue without pumping messages.
+            ole = ctypes.windll.ole32 if hasattr(ctypes, "windll") else None
+            initialized = ole is not None and ole.CoInitializeEx(None, 2) >= 0
+            try:
+                data = ShellIconProvider._load_png(path, is_dir, size)
+            finally:
+                if initialized:
+                    ole.CoUninitialize()
+        except Exception:
+            data = None
+        output.put((token, data))
+        _shell_tasks.task_done()
+        del output
+
+
 class ShellIconProvider:
     """Bounded native icon cache. Widgets must retain images while displaying them."""
 
     def __init__(self, size: int = 16, text_gap: int | None = None,
-                 *, cache_limit: int = 512, latency=None) -> None:
+                 *, cache_limit: int = 512, latency=None, owner=None) -> None:
         self.size = size
         self.text_gap = max(4, round(size * 0.3)) if text_gap is None else text_gap
         self.cache_limit = max(1, cache_limit)
         self._ui_latency = latency
+        import weakref
+        self._icon_owner = weakref.ref(owner) if owner is not None else None
+        # A zoom can replace the provider before its first callback fires.
+        # Coalesce only this provider's queue, not every size on the same pane.
+        self._poll_key = object()
+        self._incoming = queue.SimpleQueue()
+        self._pending = {}
         self.cache: OrderedDict[tuple, PhotoImage] = OrderedDict()
         self.blank = PhotoImage(width=size + self.text_gap, height=size)
 
@@ -422,7 +457,8 @@ class ShellIconProvider:
             base_key = ('type', suffix)
         key = (base_key, overlay or '', cloud or '')
         if key not in self.cache:
-            icon = latency_call(self._ui_latency, 'Load Windows Shell icon', self._load,
+            asynchronous = self._icon_owner is not None
+            icon = None if asynchronous else latency_call(self._ui_latency, 'Load Windows Shell icon', self._load,
                                 path, is_dir, item=path, is_dir=is_dir)
             if icon is None:
                 # A transient Shell lookup failure must not hide known status
@@ -433,20 +469,53 @@ class ShellIconProvider:
                 icon = self._with_overlay(icon, overlay)
             icon = self._with_text_gap(icon) if icon is not None else self.blank
             if cloud and icon is not self.blank:
-                diameter,x = cloud_badge_geometry(self.size)
-                samples = []
-                for px,py in ((x+diameter//2,diameter//2),(self.size-2,max(1,diameter//3)),
-                              (x+diameter//3,max(1,diameter//3))):
-                    if not icon.transparency_get(px,py):
-                        samples.append(icon.get(px,py))
-                lighter = cloud_badge_needs_lightening(cloud,samples)
-                badge = PhotoImage(data=base64.b64encode(cloud_badge_png(diameter, cloud,lighter)).decode('ascii'), format='png')
-                icon.tk.call(str(icon), 'copy', str(badge), '-to', x, 0, '-compositingrule', 'overlay')
+                self._cloud_overlay(icon,cloud)
             self.cache[key] = icon
+            if asynchronous and len(self._pending)<_shell_tasks.maxsize:
+                self._request_icon(path, is_dir, key, icon)
         self.cache.move_to_end(key)
         while len(self.cache) > self.cache_limit:
             self.cache.popitem(last=False)
         return self.cache[key]
+
+    def _request_icon(self, path, is_dir, key, placeholder):
+        global _shell_started
+        if not _shell_started:
+            for _ in range(2):
+                threading.Thread(target=_shell_worker,daemon=True,name="PFC-Shell-Icon").start()
+            _shell_started=True
+        token = object()
+        try:_shell_tasks.put_nowait((self._incoming,token,path,is_dir,self.size))
+        except queue.Full:return
+        if not self._pending:
+            schedule_owned_after(self._icon_owner(), self._poll_key, 30, self._finish_icons)
+        self._pending[token]=(key,placeholder)
+
+    def _finish_icons(self):
+        for _ in range(20):
+            try:token,data=self._incoming.get_nowait()
+            except queue.Empty:break
+            key,placeholder=self._pending.pop(token)
+            if not data:continue
+            icon=PhotoImage(data=data,format="png")
+            if key[1]:icon=self._with_overlay(icon,key[1])
+            icon = self._with_text_gap(icon)
+            if key[2]:self._cloud_overlay(icon,key[2])
+            # Pin the result to this image, never to a potentially reused row.
+            placeholder.tk.call(str(placeholder),'copy',str(icon),'-compositingrule','set')
+        if self._pending:
+            schedule_owned_after(self._icon_owner(), self._poll_key, 30, self._finish_icons)
+
+    def _cloud_overlay(self,icon,cloud):
+        diameter,x = cloud_badge_geometry(self.size)
+        samples = []
+        for px,py in ((x+diameter//2,diameter//2),(self.size-2,max(1,diameter//3)),
+                      (x+diameter//3,max(1,diameter//3))):
+            if not icon.transparency_get(px,py):
+                samples.append(icon.get(px,py))
+        lighter = cloud_badge_needs_lightening(cloud,samples)
+        badge = PhotoImage(data=base64.b64encode(cloud_badge_png(diameter, cloud,lighter)).decode('ascii'), format='png')
+        icon.tk.call(str(icon), 'copy', str(badge), '-to', x, 0, '-compositingrule', 'overlay')
 
     def _with_overlay(self, icon: PhotoImage, overlay: str, compact=False) -> PhotoImage:
         result = PhotoImage(width=self.size, height=self.size)
@@ -467,6 +536,11 @@ class ShellIconProvider:
         return padded
 
     def _load(self, path: Path, is_dir: bool) -> PhotoImage | None:
+        data = self._load_png(path,is_dir,self.size)
+        return PhotoImage(data=data,format="png") if data else None
+
+    @staticmethod
+    def _load_png(path, is_dir, size):
         shell32, user32, gdi32 = ctypes.windll.shell32, ctypes.windll.user32, ctypes.windll.gdi32
         shell32.SHGetFileInfoW.restype = ctypes.c_size_t
         shell32.SHGetFileInfoW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.POINTER(_SHFILEINFO), ctypes.c_uint, ctypes.c_uint]
@@ -507,8 +581,8 @@ class ShellIconProvider:
                 return None
             bitmap_info = _BITMAPINFO()
             bitmap_info.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
-            bitmap_info.bmiHeader.biWidth = self.size
-            bitmap_info.bmiHeader.biHeight = -self.size
+            bitmap_info.bmiHeader.biWidth = size
+            bitmap_info.bmiHeader.biHeight = -size
             bitmap_info.bmiHeader.biPlanes = 1
             bitmap_info.bmiHeader.biBitCount = 32
             bitmap_info.bmiHeader.biCompression = 0
@@ -521,11 +595,11 @@ class ShellIconProvider:
             if not old or old == HGDI_ERROR:
                 old = None
                 return None
-            ctypes.memset(bits.value, 0, self.size * self.size * 4)
+            ctypes.memset(bits.value, 0, size * size * 4)
             if not user32.DrawIconEx(
-                    memory, 0, 0, info.hIcon, self.size, self.size, 0, None, 0x3):
+                    memory, 0, 0, info.hIcon, size, size, 0, None, 0x3):
                 return None
-            raw = ctypes.string_at(bits.value, self.size * self.size * 4)
+            raw = ctypes.string_at(bits.value, size * size * 4)
         finally:
             if old and memory:
                 gdi32.SelectObject(memory, old)
@@ -539,7 +613,7 @@ class ShellIconProvider:
         if raw is None:
             return None
         try:
-            encoded = base64.b64encode(_png_from_bgra(raw, self.size)).decode("ascii")
-            return PhotoImage(data=encoded, format="png")
+            encoded = base64.b64encode(_png_from_bgra(raw, size)).decode("ascii")
+            return encoded
         except Exception:
             return None

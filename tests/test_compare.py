@@ -82,7 +82,7 @@ class CompareTests(unittest.TestCase):
             (left / "note.md").write_bytes(b"same  \r\n")
             (right / "note.md").write_bytes(b"same\n")
             rows = list(folder_rows(left, right, ignore_invisible_text=True))
-            self.assertIn(("Identical", "note.md"),
+            self.assertIn(("Text equivalent", "note.md"),
                           {(status, path) for status, path, *_ in rows})
 
     def test_folder_compare_skips_git_and_svn_metadata(self):

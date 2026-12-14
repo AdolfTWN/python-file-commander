@@ -59,32 +59,33 @@ class DeepTasks(unittest.TestCase):
     def _paths(self):
         return [Path(self.pane.tree.item(i,'tags')[0]) for i in self.pane.tree.get_children()]
 
+    def deny_listing(self, folder):
+        module = pfc if pfc.__name__ == 'pfc' else importlib.import_module('pycommander.directorydata')
+        original = module.directory_items
+        def denied(path, *args, **kwargs):
+            if Path(path) == folder:
+                raise PermissionError(13, 'isolated denial')
+            return original(path, *args, **kwargs)
+        return patch.object(module, 'directory_items', side_effect=denied)
+
     def test_failed_navigation_keeps_path_history_and_list(self):
         bad=self.root/'Unavailable';bad.mkdir()
         old=(self.pane.path,list(self.pane.history),self._paths())
-        original=Path.iterdir
-        def listing(path):
-            if path==bad:raise PermissionError('isolated unavailable folder')
-            return original(path)
-        with patch.object(Path,'iterdir',listing),patch.object(pfc.messagebox,'showerror'):
+        with self.deny_listing(bad) as attempted,patch.object(pfc.messagebox,'showerror'):
             self.assertFalse(self.pane.navigate(bad))
+            self.assertTrue(attempted.called)
         self.assertEqual(old,(self.pane.path,self.pane.history,self._paths()))
 
     def test_failed_refresh_does_not_erase_visible_rows(self):
-        old=self._paths();original=Path.iterdir
-        def listing(path):
-            if path==self.folder:raise PermissionError('isolated unavailable folder')
-            return original(path)
-        with patch.object(Path,'iterdir',listing),patch.object(pfc.messagebox,'showerror'):
+        old=self._paths()
+        with self.deny_listing(self.folder) as attempted,patch.object(pfc.messagebox,'showerror'):
             self.pane.refresh()
+            self.assertTrue(attempted.called)
         self.assertEqual(old,self._paths())
 
     def test_watcher_read_failure_warns_once_and_recovers_without_content_change(self):
-        old=self._paths();original=Path.iterdir
-        def denied(path):
-            if path==self.folder:raise PermissionError(13,'isolated denial')
-            return original(path)
-        with patch.object(Path,'iterdir',denied),patch.object(self.app.debug_log,'exception') as logged:
+        old=self._paths()
+        with self.deny_listing(self.folder) as attempted,patch.object(self.app.debug_log,'exception') as logged:
             for _ in range(3):self.assertFalse(self.pane.refresh_if_changed())
             self.pane.set_quick_filter('alpha');self.pane.change_sort('size')
             self.pane.apply_scale(1.5)
@@ -98,6 +99,68 @@ class DeepTasks(unittest.TestCase):
         self.assertEqual(sorted(old,key=lambda path:path.stat().st_size),self._paths())
         self.assertIsNone(self.pane._listing_failure_key)
         self.assertNotIn(pfc.tr('Cannot read folder; previous list retained'),self.pane.status.cget('text'))
+
+    def test_sync_review_and_stale_replace_all(self):
+        mod=pfc if pfc.__name__=='pfc' else importlib.import_module('pycommander.compare')
+        right=self.root/'right';right.mkdir()
+        a=self.folder/'alpha.md'; b=self.folder/'beta.txt'
+        x=right/a.name; y=right/b.name
+        x.write_bytes(b'old'); y.mkdir()
+        keep=y/'ignored.bak';keep.write_bytes(b'keep')
+        view=mod.FolderCompare(self.app,self.folder,right,lambda *_:None)
+        view.pack()
+        try:
+            stop=time.monotonic()+8
+            while view._scanning and time.monotonic()<stop:pump(self.app,.04)
+            self.assertTrue(view._scan_complete)
+            view._select_items(tuple(view.item_keys))
+            view.set_action('right')
+            self.assertEqual(view._plans(),[(a,x)])
+            review=mod.SyncPlanDialog(view,view._plans());pump(self.app)
+            review.event_generate('<Escape>');pump(self.app)
+            self.assertFalse(review.winfo_exists());self.assertFalse(review.result)
+            self.assertEqual(x.read_bytes(),b'old')
+            # Drive the real preflight -> modal -> confirm flow without a
+            # destructive executor; the real I/O path is exercised below.
+            approved=[]
+            view.sync_executor=lambda plans:approved.extend(plans)
+            def confirm():
+                dialog=self.app.grab_current()
+                if isinstance(dialog,mod.SyncPlanDialog):
+                    dialog.execute()
+                elif time.monotonic()<deadline:
+                    self.app.after(15,confirm)
+            deadline=time.monotonic()+8
+            self.app.after(15,confirm)
+            view.sync_button.invoke()
+            while (not approved or view._scanning) and time.monotonic()<deadline:
+                pump(self.app,.04)
+            self.assertEqual(approved,[(a,x)])
+            self.assertEqual(keep.read_bytes(),b'keep')
+            view.mask_var.set('*.md')
+            self.assertTrue(view.sync_button.instate(['disabled']))
+            view.start_scan();view.cancel_scan();pump(self.app)
+            self.assertFalse(view.item_keys);self.assertTrue(view.sync_button.instate(['disabled']))
+        finally:view.destroy()
+        calls=[]
+        def replace(source,target):
+            calls.append(source);return 'replace'
+        def execute(plans):
+            progress=pfc.SyncProgress(self.app,plans,replace,True)
+            self.app.wait_window(progress)
+            return progress.result
+        result=execute([(a,x),(b,y)])
+        self.assertEqual(calls,[a]);self.assertEqual(result.completed,[a])
+        self.assertEqual(len(result.failures),1)
+        self.assertEqual(x.read_bytes(),a.read_bytes());self.assertEqual(keep.read_bytes(),b'keep')
+        def replace(source,target):
+            target.rename(right/'old');target.mkdir()
+            (target/'child').write_bytes(b'unreviewed')
+            return 'replace'
+        result=execute([(a,x)])
+        self.assertEqual(len(result.failures),1)
+        self.assertEqual((x/'child').read_bytes(),b'unreviewed')
+        self.assertEqual((right/'old').read_bytes(),a.read_bytes())
 
     def test_vcs_worker_does_not_capture_tk_ownership(self):
         self.app.vcs_overlay_var.set(True)
@@ -161,12 +224,9 @@ class DeepTasks(unittest.TestCase):
     def test_folder_tree_sort_read_failure_does_not_clear_previous_nodes(self):
         (self.folder/'Module').mkdir()
         self.pane.view_mode='folder';self.pane.refresh();old=self.pane.tree.get_children()
-        original=Path.iterdir
-        def denied(path):
-            if path==self.folder:raise PermissionError(13,'isolated denial')
-            return original(path)
-        with patch.object(Path,'iterdir',denied),patch.object(pfc.messagebox,'showerror'):
+        with self.deny_listing(self.folder) as attempted,patch.object(pfc.messagebox,'showerror'):
             self.pane.change_sort('name')
+            self.assertTrue(attempted.called)
         self.assertEqual(old,self.pane.tree.get_children())
 
     def test_result_tab_keeps_explicit_scope_after_sort_filter_refresh(self):

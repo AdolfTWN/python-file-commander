@@ -142,6 +142,13 @@ class WrappedTreeview(ttk.Treeview):
     @staticmethod
     def _lines(text,width,font):return list(WrappedTreeview._line_chunks(text,width,font))
 
+    def _key_indent(self, depth, width):
+        # Reserve most of a narrow column for the key, not empty ancestors.
+        return min((depth+1)*self._indent, max(self._indent, int(width*.21)))
+
+    def _arrow_x(self, depth, width):
+        return self._key_indent(depth,width)-self._indent+8
+
     def _layout(self):
         self._layout_job=None;revision=self._revision;epoch=self._layout_epoch
         font=tkfont.nametofont('TkDefaultFont');line=font.metrics('linespace')
@@ -171,7 +178,7 @@ class WrappedTreeview(ttk.Treeview):
                 else:
                     wrapped=[]
                     for col,(value,width) in enumerate(zip(raw,widths)):
-                        width=max(20,width-12-min((depth+1)*self._indent,max(0,width-36)) if col==0 and self._hierarchical else width-12)
+                        width=max(20,width-12-self._key_indent(depth,width) if col==0 and self._hierarchical else width-12)
                         lines=[]
                         if self.wrap_cells:chunks=self._line_chunks(str(value),width,font)
                         else:
@@ -238,12 +245,12 @@ class WrappedTreeview(ttk.Treeview):
             if iid in selected:body.create_rectangle(0,top,max(body.winfo_width(),self._extent),top+height,fill=selected_bg,outline='')
             x=-self._left
             for column,(width,lines) in enumerate(zip(widths,wrapped)):
-                indent=min((depth+1)*self._indent,max(0,width-36)) if column==0 and self._hierarchical else 0
+                indent=self._key_indent(depth,width) if column==0 and self._hierarchical else 0
                 first=max(0,int((-top-4)//line));last=min(len(lines),int((body.winfo_height()-top)//line)+1)
                 if last>first:body.create_text(x+6+indent,top+4+first*line,text='\n'.join(lines[first:last]),anchor='nw',font=font,fill=color)
                 x+=width
             if self.get_children(iid):
-                x=min(depth*self._indent+8,max(8,widths[0]-28))-self._left;cy=top+4+line/2
+                x=self._arrow_x(depth,widths[0])-self._left;cy=top+4+line/2
                 radius=max(3,round(line*.15))
                 points=(x-radius,cy-radius,x+radius,cy-radius,x,cy+radius) if super().item(iid,'open') else (x-radius,cy-radius,x-radius,cy+radius,x+radius,cy)
                 body.create_polygon(*points,fill=color)
@@ -258,7 +265,7 @@ class WrappedTreeview(ttk.Treeview):
         self.focus_set();iid=self.identify_row(event.y+self._body.winfo_y())
         if not iid:return 'break'
         entry=next(r for r in self._entries if r[0]==iid)
-        arrow=min(entry[1]*self._indent+8,max(8,self.column('#0','width')-28)) if self._hierarchical else -100
+        arrow=self._arrow_x(entry[1],self.column('#0','width')) if self._hierarchical else -100
         if self.get_children(iid) and abs(event.x+self._left-arrow)<max(9,self._indent/2):self.item(iid,open=not super().item(iid,'open'))
         self.selection_set(iid);self.focus(iid);return 'break'
 
@@ -310,7 +317,7 @@ class WrappedTreeview(ttk.Treeview):
         if entry:
             top=entry[2];bottom=top+entry[3];height=self._body.winfo_height()
             match=self._match.get(iid)
-            if match and (match[0] in ('label','value') or isinstance(match[0],int)):
+            if entry[3]>height and match and (match[0] in ('label','value') or isinstance(match[0],int)):
                 column=match[0] if isinstance(match[0],int) else 0 if match[0]=='label' else 1
                 raw=self._display[iid][0] if self._hierarchical and column==0 else self._display[iid][1][column-(1 if self._hierarchical else 0)]
                 # Search offsets refer to the original scalar/cell, while the

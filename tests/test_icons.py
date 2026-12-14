@@ -2,7 +2,7 @@ import struct
 import unittest
 import zlib
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from pycommander import icons
 
@@ -130,6 +130,26 @@ class ShellIconRequestTests(unittest.TestCase):
 
 
 class ShellIconCacheTests(unittest.TestCase):
+    def test_worker_releases_shell_before_waiting_even_on_error(self):
+        tasks, output, shell = Mock(), Mock(), Mock()
+        shell.ole32.CoInitializeEx.return_value = 0
+        jobs = iter([(output, i, Path(str(i)), True, 16) for i in (1, 2)])
+
+        def take():
+            self.assertEqual(shell.ole32.CoInitializeEx.call_count,
+                             shell.ole32.CoUninitialize.call_count)
+            return next(jobs)
+
+        tasks.get.side_effect = take
+        with patch.object(icons, '_shell_tasks', tasks), \
+                patch.object(icons.ctypes, 'windll', shell, create=True), \
+                patch.object(icons.ShellIconProvider, '_load_png', side_effect=[OSError(), b'png']):
+            with self.assertRaises(StopIteration):
+                icons._shell_worker()
+        self.assertEqual(shell.ole32.CoUninitialize.call_count, 2)
+        self.assertEqual(output.put.call_args_list, [call((1, None)), call((2, b'png'))])
+        self.assertEqual(tasks.task_done.call_count, 2)
+
     def test_cache_is_bounded_and_keeps_recently_used_paths(self):
         paths = [Path('/profile') / str(i) for i in range(5)]
         with patch.object(icons, 'PhotoImage'), patch.object(icons.os, 'name', 'nt'):

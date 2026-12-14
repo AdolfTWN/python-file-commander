@@ -89,6 +89,55 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaises(OSError): write_comparison_report(directory/source.name, rows, {})
             self.assertEqual(source.read_text(), 'keep source')
 
+    def test_sync_never_replaces_a_directory_in_either_direction(self):
+        from pycommander.fileops import copy_items
+        for direction in ('left','right'):
+            left,right=[self.root/direction/side for side in ('L','R')]
+            src,dst=(left,right) if direction=='right' else (right,left)
+            path=src/'project'/'z'; target=dst/'project'/'z'
+            path.parent.mkdir(parents=True);target.mkdir(parents=True)
+            path.write_bytes(b'new')
+            child=target/'keep.bak';child.write_bytes(b'keep')
+            rows=list(folder_rows(left,right,excludes='*.bak'))
+            for key in ('project',str(Path('project/z'))):
+                self.assertEqual(compare_sync_plans(rows,{key:direction},left,right),[])
+            result=copy_items([path],target.parent,lambda *_:'replace',sync_only=True)
+            self.assertTrue(result.failures)
+            self.assertEqual(child.read_bytes(),b'keep')
+            self.assertEqual(path.read_bytes(),b'new')
+
+    def test_same_metadata_different_bytes_not_hidden(self):
+        import os
+        left,right=self.root/'left',self.root/'right'
+        for folder,data in ((left,b'111'),(right,b'222')):
+            folder.mkdir();path=folder/'same.txt';path.write_bytes(data)
+            os.utime(path,(1000000000,1000000000))
+        for content,text,expected in ((True,False,'Different'),(False,True,'Different'),(False,False,'Unverified')):
+            self.assertEqual(next(folder_rows(left,right,by_content=content,ignore_invisible_text=text))[0],expected)
+
+    def test_sync_staging_failure_and_late_conflict_leave_files_untouched(self):
+        from pycommander.fileops import copy_items
+        import os
+        parent=self.root/'out';parent.mkdir()
+        source=self.root/'copy';source.write_bytes(b'new')
+        target=parent/'copy';target.write_bytes(b'original')
+        copy=lambda:copy_items([source],parent,lambda *_:'replace',sync_only=True)
+        with mock.patch('pycommander.fileops.shutil.copyfile',side_effect=OSError('full')):
+            self.assertTrue(copy().failures)
+        self.assertEqual(target.read_bytes(),b'original')
+        self.assertEqual(list(parent.iterdir()),[target])
+        replace=os.replace
+        def late_change(staging,dest):
+            dest.rename(parent/'before')
+            dest.mkdir();(dest/'keep').write_bytes(b'unreviewed')
+            replace(staging,dest)
+        with mock.patch('pycommander.fileops.os.replace',side_effect=late_change):
+            self.assertTrue(copy().failures)
+        self.assertEqual((target/'keep').read_bytes(),b'unreviewed')
+        self.assertEqual((parent/'before').read_bytes(),b'original')
+        self.assertEqual(source.read_bytes(),b'new')
+        self.assertFalse(list(parent.glob('.pfc-sync-*')))
+
     def test_large_direct_selection_plans_without_cross_product(self):
         rows = [('Left only', f'docs/file-{i}.txt', self.root/f'file-{i}.txt', None)
                 for i in range(10000)]

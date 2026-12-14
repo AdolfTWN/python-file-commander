@@ -11,6 +11,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.": ("修正：F9 不取代資料夾，覆寫檔案前會再檢查衝突。", "修复：F9 不替换文件夹，覆盖文件前会再次检查冲突。", "수정: F9은 폴더를 교체하지 않으며 파일 교체 전 충돌을 다시 확인합니다."),
+    "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.": ("改善：內容比對、可取消的結果顯示、預覽搜尋與資料夾反應速度。", "改进：内容比较、可取消的结果显示、预览搜索与文件夹响应速度。", "개선: 내용 비교, 결과 표시 취소, 미리 보기 검색 및 폴더 응답성."),
+    "Improved: High-zoom structure keys, transfer labels and diagnostic summaries.": ("改善：高倍率下的結構欄位、複製及移動標示與診斷摘要。", "改进：高倍率下的结构字段、复制和移动标签与诊断摘要。", "개선: 고배율 구조 키, 전송 레이블 및 진단 요약."),
+    "Review and sync": ("預覽並同步", "预览并同步", "검토 및 동기화"),
+    "Type mismatch": ("類型衝突，略過", "类型冲突，跳过", "형식 충돌, 건너뜀"),
+    "Unverified": ("未驗證內容", "未验证内容", "내용 미확인"),
+    "Displaying rows: {count}": ("正在顯示第 {count} 列", "正在显示第 {count} 行", "{count}개 행 표시 중"),
+    "Replace overwrites existing files. Folders are never replaced.": ("取代會覆寫現有檔案，不會取代資料夾。", "替换会覆盖现有文件，不会替换文件夹。", "기존 파일을 덮어씁니다. 폴더는 교체하지 않습니다."),
+    "Cannot sync a type conflict or unreadable entry.": ("類型衝突或無法讀取，已略過。", "类型冲突或无法读取，已跳过。", "형식 충돌 또는 읽기 오류로 건너뛰었습니다."),
     'Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.': ('修正：以隔離、可停止等待的 Shell 子程序開啟文件，持久記錄階段、失敗及逾時。','修正：以隔离、可停止等待的 Shell 子进程打开文档，持久记录阶段、失败及超时。','수정: 격리된 대기 중지 가능 Shell 도우미로 문서를 열고 단계·실패·시간 초과를 지속 기록합니다.'),
     'Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.': ('新增：沒有致命堆疊時仍可復原未正常結束的工作階段；診斷事件／詳情分隔線可拖曳並記憶比例。','新增：没有致命堆栈时仍可恢复未正常结束的会话；诊断事件／详情分隔线可拖动并记忆比例。','추가: 치명적 덤프 없이도 비정상 종료 세션 복구 및 위치가 저장되는 진단 이벤트/상세 분할선.'),
     'Opening document': ('開啟文件','打开文档','문서 열기'),

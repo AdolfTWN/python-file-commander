@@ -100,6 +100,14 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 
         def candidate(prefix_count, tail_count):
             tail_start = max(prefix_count, stem_end - tail_count)
+            # A cut through a revision must never turn 00 and 10 into the
+            # same "...0". Keep the whole token on the side that touched it.
+            for start, end, _ in identifiers:
+                if start < prefix_count < end:
+                    prefix_count = end
+                if start < tail_start < end:
+                    tail_start = start
+            tail_start = max(prefix_count, tail_start)
             pieces = [text[:prefix_count]]
             pieces.extend(value for start, end, value in identifiers
                           if start >= prefix_count and end <= tail_start)
@@ -153,6 +161,11 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = datetime.now().strftime("%Y/%m/%d")
 VERSION_HISTORY = (
+    ("v0.19.9", "2026/12/15", (
+        "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.",
+        "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.",
+        "Improved: High-zoom structure keys, transfer labels and diagnostic summaries.",
+    )),
     ("v0.19.8", "2026/12/02", (
         "Fixed: Document opening runs in an isolated, cancellable Shell helper with durable phase, failure and timeout diagnostics.",
         "Added: Recovery of unfinished sessions without fatal dumps, and a draggable, remembered event/detail divider in diagnostics.",
@@ -1155,7 +1168,7 @@ class FilePane(ttk.Frame):
         self.heading_labels = {"name": tr("Name"), "ext": tr("Ext"), "size": tr("Size"),
                                "modified": tr("Date Modified")}
         self._ui_latency = getattr(self.winfo_toplevel(), '_ui_latency', None)
-        self.icons = ShellIconProvider(latency=self._ui_latency)
+        self.icons = ShellIconProvider(latency=self._ui_latency, owner=self)
         # Treeview stores Tcl image names, not Python references. Pin displayed
         # images independently of the bounded provider cache (and zoom changes).
         self._row_icons = {}
@@ -1249,7 +1262,7 @@ class FilePane(ttk.Frame):
         self.tree.bind("<<TreeviewOpen>>", self._tree_open)
         self._name_tooltip = TreeItemToolTip(self.tree, self._tooltip_name, delay=3000)
         self.name_marquee = NameMarquee(self)
-        self.size_units = SizeUnitCells(self)
+        self.size_units = SizeUnitCells(self, middle_ellipsize)
         self.tree.tag_configure("PFC_DROP_TARGET", background="#8ec8f0", foreground="#102b3c")
         self.quick_filter_bar = ttk.Frame(self)
         ttk.Label(self.quick_filter_bar, text=tr("Quick Filter:")).pack(side="left")
@@ -2518,7 +2531,7 @@ class FilePane(ttk.Frame):
         linespace = tkfont.nametofont("TkDefaultFont").metrics("linespace")
         icon_size = max(16, round(scaled_tree_row_height(linespace, scale) * .9))
         if self.icons.size != icon_size:
-            self.icons = ShellIconProvider(icon_size, latency=self._ui_latency)
+            self.icons = ShellIconProvider(icon_size, latency=self._ui_latency, owner=self)
         self.refresh(_reuse_listing=True)
         self._schedule_column_autosize()
 
@@ -4201,8 +4214,9 @@ class Commander(tk.Tk):
             source_tabs = visible[0]
         source_index = visible.index(source_tabs)
         target_number = transfer_target_index(source_index, len(visible)) + 1
-        self.action_bar.set_label('F5', f"F5 P{target_number} ← {tr('Copy')}", f'F5→P{target_number}')
-        self.action_bar.set_label('F6', f"F6 P{target_number} ← {tr('Move')}", f'F6→P{target_number}')
+        for key, verb in (('F5','Copy'),('F6','Move')):
+            label = f"{key} {tr(verb)} → P{target_number}"
+            self.action_bar.set_label(key, label, f"{key} {tr(verb)}→P{target_number}")
 
     def get_tab_color(self, path: Path) -> str:
         return self._tab_colors.get(str(path), "default")
@@ -5736,7 +5750,7 @@ class Commander(tk.Tk):
         super().report_callback_exception(kind, exc, tb)
 
     def show_debug_log(self):
-        win = tk.Toplevel(self); win.title(tr('Error / Warning log')); win.geometry('1000x650')
+        win = tk.Toplevel(self); win.title(tr('Error / Warning log')); win.geometry('1000x720')
         win._window_visibility=WindowVisibilityGuard(win,fit_to_monitor=True,role='Error / Warning log')
         schedule_owned_idle(win,'log-recover',win._window_visibility.recover)
         bar = ttk.Frame(win, padding=6); bar.pack(fill='x')
@@ -5783,10 +5797,8 @@ class Commander(tk.Tk):
         table.configure(yscrollcommand=scroll.set,xscrollcommand=horizontal.set)
         detail = ttk.Frame(body)
         body.add(listing,minsize=70,stretch='always');body.add(detail,minsize=100,stretch='always')
-        initialized=False
         def initialize_split():
-            nonlocal initialized
-            if initialized or not body.winfo_ismapped():return
+            if not body.winfo_ismapped():return
             try:ratio=float(self.config_data.get('diagnostics','list_ratio',fallback='.4'))
             except ValueError:ratio=.4
             ratio=max(.1,min(.9,ratio))
@@ -5794,12 +5806,15 @@ class Commander(tk.Tk):
                 wanted=round(body.winfo_height()*ratio)
                 if not self.config_data.has_option('diagnostics','list_ratio'):
                     rowheight=int(ttk.Style(self).lookup('Treeview','rowheight') or 24)
+                    height = body.winfo_height()
                     wanted=max(wanted,rowheight*5+horizontal.winfo_reqheight())
+                    lines = int((text.count('1.0','end','displaylines') or (1,))[0])
+                    required = min(12,lines+1)*tkfont.nametofont('TkTextFont').metrics('linespace')+20
+                    wanted=min(wanted,max(rowheight*4+horizontal.winfo_reqheight(),height-required))
                 body.sash_place(0,0,min(body.winfo_height()-100,wanted))
-                initialized=True
         schedule_owned_idle(win,'log-split',initialize_split)
         body.bind('<Map>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split),add='+')
-        body.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split) if not initialized else None,add='+')
+        body.bind('<Configure>',lambda _e:schedule_owned_idle(win,'log-split',initialize_split),add='+')
         def remember_split(_event=None):
             if not self.config_data.has_section('diagnostics'):self.config_data.add_section('diagnostics')
             if body.winfo_height()>0:
@@ -5821,6 +5836,9 @@ class Commander(tk.Tk):
             else:
                 content=tr('No diagnostic log yet.')
             text.configure(state='normal'); text.delete('1.0','end'); text.insert('1.0',content); text.configure(state='disabled')
+            text.yview_moveto(0)
+            if not raw_view and not self.config_data.has_option('diagnostics','list_ratio'):
+                schedule_owned_idle(win,'log-split',initialize_split)
         table.bind('<<TreeviewSelect>>',show_details)
         def refresh():
             nonlocal rows

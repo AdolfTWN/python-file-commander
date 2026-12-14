@@ -185,7 +185,7 @@ def main_fixture() -> None:
             assert compare_view.text_equivalent_var.get()
             assert compare_view.rules_menu.entrycget(2, 'label') == 'Text equivalent'
             assert [(status, path) for status, path, *_rest in compare_view.rows] == [
-                ("Identical", "same.md")]
+                ("Text equivalent", "same.md")]
             compare_view.destroy()
             assert all(app.view_menu.entrycget(index, "label") != "Quick Filter"
                        for index in range(app.view_menu.index("end") + 1) if app.view_menu.type(index)!='separator')
@@ -716,6 +716,9 @@ def main_fixture() -> None:
             pfc.SyncPlanDialog.ask = classmethod(lambda _cls, _parent, _plans: True)
             try:
                 folder_frame.dry_run()
+                deadline = time.monotonic()+5
+                while not planned and time.monotonic()<deadline:
+                    app.update();time.sleep(.01)
             finally:
                 pfc.SyncPlanDialog.ask = original_plan_ask
             assert planned == [(compare_left / "copy-me.txt", compare_right / "copy-me.txt")]

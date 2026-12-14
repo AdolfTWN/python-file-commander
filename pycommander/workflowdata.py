@@ -12,11 +12,30 @@ from pathlib import Path
 DEFAULT_COMPARE_EXCLUDES = '.git;.svn;node_modules;.venv;__pycache__'
 
 
-def compare_path_blocked(path):
-    info = Path(path).lstat()
+def _blocked_compare_info(info):
     # Do not follow junctions, symlinks, cloud placeholders or special devices.
     return (stat.S_ISLNK(info.st_mode) or not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode))
             or bool(getattr(info, 'st_file_attributes', 0) & (0x400 | 0x1000 | 0x40000 | 0x400000)))
+
+
+def compare_path_blocked(path):
+    return _blocked_compare_info(Path(path).lstat())
+
+
+def sync_file_state(path, *, missing_ok=False):
+    """Validate every component without accepting a link as a directory."""
+    path = Path(path).absolute()
+    for part in (*reversed(path.parents), path):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            if missing_ok:
+                return None
+            raise
+        required = stat.S_ISREG if part == path else stat.S_ISDIR
+        if _blocked_compare_info(info) or not required(info.st_mode):
+            raise OSError("Sync requires ordinary files and folders. Compare again.")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
 class WorkflowRecords:
@@ -67,16 +86,25 @@ def compare_excluded(relative, patterns):
                for rule in rules)
 
 
-def compare_sync_plans(rows, actions, left_root, right_root, left_read_only=False, right_read_only=False):
+def compare_sync_plans(rows, actions, left_root, right_root, left_read_only=False, right_read_only=False,
+                       *, cancelled=lambda:False):
     """Only individually scanned files. Never copy a directory recursively.
 
     This is essential: a recursive directory copy would silently reintroduce
     excluded files, cloud placeholders and new unreviewed children.
     """
+    if not isinstance(rows, (tuple,list)):
+        rows = list(rows)
     choices = {os.path.normcase(str(Path(key))): value for key, value in actions.items()}
+    blocked = {Path(key) for status,key,*_ in rows if status in ('Type mismatch','Unknown')}
     plans = []
-    for _status, key, left, right in rows:
+    for status, key, left, right in rows:
+        if cancelled():return []
         relative = Path(key)
+        if (status in ('Type mismatch', 'Unknown') or relative.anchor or
+                '..' in relative.parts or not relative.name or
+                any(parent in blocked for parent in relative.parents)):
+            continue
         action = choices.get(os.path.normcase(str(relative)))
         if action is None:
             # Probe only ancestors, not every selected row: selecting 10,000
@@ -90,8 +118,10 @@ def compare_sync_plans(rows, actions, left_root, right_root, left_read_only=Fals
             source, target = right, Path(left_root) / key
         else:
             continue
-        if not compare_path_blocked(source) and source.is_file():
+        if source.name == target.name and not compare_path_blocked(source) and source.is_file():
             destination_root = Path(right_root) if action == 'right' else Path(left_root)
+            if target.exists() and not target.is_file():
+                continue
             ancestors = [target] + list(target.parents)
             if any((p.exists() or p.is_symlink()) and compare_path_blocked(p) for p in ancestors
                    if p == destination_root or destination_root in p.parents):
