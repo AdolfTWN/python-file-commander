@@ -212,27 +212,44 @@ def validate_result(result, request_id, checks):
     if not isinstance(result,dict):raise Blocked('invalid-test-result')
     if result.get('request_id') != request_id:
         raise Blocked('stale-result')
-    if result.get('status') == 'passed':
+    status = result.get('status')
+    if status not in ('starting', 'running', 'passed', 'failed', 'blocked'):
+        raise Blocked('invalid-test-result')
+    if status == 'passed':
         tests = result.get('tests', [])
-        if not isinstance(tests,list) or any(not isinstance(t,dict) for t in tests) or [t.get('check') for t in tests] != checks or any(t.get('exit_code') != 0 for t in tests):
+        if (not isinstance(tests, list) or any(not isinstance(t, dict) for t in tests)
+                or [t.get('check') for t in tests] != checks
+                or any(type(t.get('exit_code')) is not int or t['exit_code'] != 0 for t in tests)):
             raise Blocked('incomplete-test-results')
     return result
 
 
 def read_test_result(guest, remote, request_id, checks):
     # Retry only bounded, read-only report retrieval, never task dispatch or
-    # file writes. Transient empty/truncated stdout is not a passing report.
+    # file writes. Discard mismatched replies entirely. Reopen the channel
+    # (including the sync barrier and lease check) before reading the same path.
     for attempt in range(3):
-        try:return validate_result(json.loads(guest.read(remote)),request_id,checks)
-        except json.JSONDecodeError:
-            if attempt==2:raise Blocked('guest-result-invalid-json') from None
-            time.sleep(.1)
+        try:
+            return validate_result(json.loads(guest.read(remote)), request_id, checks)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            reason = 'guest-result-invalid-json'
+        except Blocked as exc:
+            if str(exc) != 'stale-result':
+                raise
+            reason = 'stale-result'
+        print(f'Windows: rejected report ({reason}, read {attempt+1}/3)', flush=True)
+        if attempt == 2:
+            raise Blocked(reason)
+        guest.close()
+        time.sleep(.2 * (attempt + 1))
 
 
-def stop_request_checks(guest, directory, checks):
+def stop_request_checks(guest, directory, checks, check_arguments=None):
     # Ending a scheduled task can leave its GUI children alive. Match only the
     # exact commands staged by this request, never all Python/PFC processes.
-    expected = [subprocess.list2cmdline([PYTHON, directory+'\\'+name, 'pfc']) for name in checks]
+    arguments = validate_check_arguments(checks, check_arguments)
+    expected = [subprocess.list2cmdline([PYTHON, directory+'\\'+name, 'pfc',
+                                        *arguments.get(name, [])]) for name in checks]
     commands = ','.join("'"+item.replace("'", "''")+"'" for item in expected)
     script = ("$ErrorActionPreference='Stop'; $expected=@("+commands+"); "
               "$children=@(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | "
@@ -297,7 +314,7 @@ def windows_checks(guest, checks, ready_timeout, test_timeout, cleanup=None, evi
         created = True
         guest.execute(SCHTASKS, ['/Create', '/TN', task, '/XML', directory+'\\task.xml'])
         guest.execute(SCHTASKS, ['/Run', '/TN', task])
-        print('Windows: native checks started', flush=True)
+        print('Windows: native checks started; request '+request_id, flush=True)
         deadline = time.monotonic()+ready_timeout
         began_tests = False
         while time.monotonic() < deadline:
@@ -311,8 +328,15 @@ def windows_checks(guest, checks, ready_timeout, test_timeout, cleanup=None, evi
                     break
                 if result['status'] == 'running' and not began_tests:
                     began_tests = True
-                    deadline = time.monotonic()+len(checks)*(test_timeout+15)
-            time.sleep(1)
+                    started = time.monotonic()
+                    next_report = started
+                    deadline = started+len(checks)*(test_timeout+15)
+                if began_tests and time.monotonic() >= next_report:
+                    print(f'Windows: verified running report after {int(time.monotonic()-started)} s', flush=True)
+                    next_report = time.monotonic()+60
+            # Each poll spawns a guest interpreter. Avoid thousands of extra
+            # launches during endurance runs; the worker monitors the GUI.
+            time.sleep(10 if began_tests and check_arguments and test_timeout > 180 else 1)
         else:
             raise Blocked('test-timeout' if began_tests else 'interactive-session-not-ready')
         if evidence_dir is not None:
@@ -515,7 +539,7 @@ def windows_checks(guest, checks, ready_timeout, test_timeout, cleanup=None, evi
                 except (Blocked, OSError):
                     cleanup.append('task-stop-unconfirmed')
             try:
-                stop_request_checks(guest, directory, checks)
+                stop_request_checks(guest, directory, checks, check_arguments)
             except (Blocked, OSError):
                 cleanup.append('test-child-stop-unconfirmed')
             try:

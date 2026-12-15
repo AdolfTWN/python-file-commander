@@ -288,8 +288,34 @@ class VmRunnerTests(unittest.TestCase):
         with patch.object(vm.time,'sleep'),self.assertRaisesRegex(vm.Blocked,'guest-result-invalid-json'):
             vm.read_test_result(guest,'result.json','new',['tooltip_check.py'])
         guest.read.return_value=json.dumps(dict(valid,request_id='old')).encode()
-        with self.assertRaisesRegex(vm.Blocked,'stale-result'):
+        guest.read.reset_mock()
+        with patch.object(vm.time,'sleep'), self.assertRaisesRegex(vm.Blocked,'stale-result'):
             vm.read_test_result(guest,'result.json','new',['tooltip_check.py'])
+        self.assertEqual(guest.read.call_count, 3)
+
+    def test_wrong_request_never_passes_and_retry_only_reads_current_path(self):
+        guest = MagicMock()
+        checks = ['interaction_soak_check.py']
+        stale = dict(request_id='old', status='passed', tests=[dict(check=checks[0], exit_code=0)])
+        current = dict(request_id='new', status='running', tests=[])
+        guest.read.side_effect = [json.dumps(stale), json.dumps(current)]
+        with patch.object(vm.time, 'sleep'):
+            result = vm.read_test_result(guest, 'new/result.json', 'new', checks)
+        self.assertEqual(result, current)
+        self.assertEqual([c.args for c in guest.read.call_args_list], [('new/result.json',)]*2)
+        guest.close.assert_called_once()
+        guest.execute.assert_not_called()
+        guest.put.assert_not_called()
+
+    def test_report_retry_never_masks_lease_loss_or_incomplete_success(self):
+        for error, response in [('lease-lost', vm.Blocked('lease-lost')),
+                                ('incomplete-test-results', json.dumps(dict(
+                                    request_id='new', status='passed', tests=[dict(check='a', exit_code=False)])))]:
+            guest = MagicMock()
+            guest.read.side_effect = [json.dumps({'request_id':'old'}), response]
+            with patch.object(vm.time, 'sleep'), self.assertRaisesRegex(vm.Blocked, error):
+                vm.read_test_result(guest, 'new/result.json', 'new', ['a'])
+            self.assertEqual(guest.read.call_count, 2)
 
     def test_lost_lease_prevents_socket_access(self):
         self.leases.snapshot.return_value = {'vms':{'vm2':{'active':{'lease_id':'other'}}}}
@@ -408,6 +434,14 @@ class VmRunnerTests(unittest.TestCase):
         self.assertIn('$expected -contains $_.CommandLine', script)
         self.assertNotIn('/IM', script)
         self.assertNotIn('Stop-Process -Name', script)
+
+    def test_endurance_cleanup_matches_exact_duration(self):
+        guest = MagicMock()
+        name = 'interaction_soak_check.py'
+        vm.stop_request_checks(guest, r'C:\PFC-Test\workflow\fixture', [name], {name:['--seconds','10800']})
+        script = guest.execute.call_args.args[1][-1]
+        self.assertIn(r"C:\PFC-Test\workflow\fixture\interaction_soak_check.py pfc --seconds 10800'", script)
+        self.assertIn('$expected -contains $_.CommandLine', script)
 
     def test_blank_display_does_not_wake_an_unverified_desktop(self):
         guest = MagicMock()
