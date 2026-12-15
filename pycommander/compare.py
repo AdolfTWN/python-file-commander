@@ -949,20 +949,40 @@ class SyncPlanDialog(tk.Toplevel):
         super().__init__(parent)
         self.result = False
         self.title(tr("Safe Sync — Dry Run"))
+        self.configure(background=ttk.Style(self).lookup("TFrame", "background"))
         self.geometry("1000x560"); self.minsize(680, 380); self.transient(parent)
-        ttk.Label(self, text=tr("Review all {count} copy operation(s)", count=len(plans)),
-                  font="TkHeadingFont", padding=(8, 8, 8, 2)).pack(anchor="w")
+        heading = ttk.Label(self, text=tr("Inspect one row · Copy applies to all {count}", count=len(plans)),
+                            font="TkHeadingFont", padding=(8, 8, 8, 2))
+        heading.pack(fill="x")
+        heading.bind("<Configure>", lambda e: heading.configure(wraplength=max(160, e.width-24)))
         warning = ttk.Label(self, text=tr("Replace overwrites existing files. Folders are never replaced."),
                             padding=(8, 0, 8, 6))
         warning.pack(fill="x")
         warning.bind("<Configure>", lambda e: warning.configure(wraplength=max(160,e.width-24)))
-        self.tree = ttk.Treeview(self, columns=("source", "destination"), show="headings")
+        self.tree = ttk.Treeview(self, columns=("name", "source", "destination"), show="headings",
+                                 style="PFCCompare.Treeview", selectmode="browse")
+        self.tree.heading("name", text=tr("Name"))
+        self.tree.column("name", width=230, minwidth=120)
         self.tree.heading("source", text=tr("Source")); self.tree.heading("destination", text=tr("Destination"))
-        self.tree.column("source", width=470); self.tree.column("destination", width=470)
+        for column in ("source", "destination"):
+            self.tree.column(column, width=290, minwidth=170)
         self.ready = False
         scroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         buttons = ttk.Frame(self, padding=8); buttons.pack(side="bottom",fill="x")
+        self.review_progress = ttk.Label(buttons, anchor="w")
+        # The table can clip a common path prefix at high zoom. Let users
+        # inspect either full path without scrolling the other column away.
+        details = ttk.Frame(self, padding=(8, 2))
+        details.pack(side="bottom", fill="x")
+        details.columnconfigure(1, weight=1)
+        self.path_details = []
+        for row, title in enumerate(("Source", "Destination")):
+            ttk.Label(details, text=tr(title)).grid(row=row, column=0, sticky="w", padx=(0, 6))
+            field = ttk.Entry(details, width=8, state="readonly")
+            field.grid(row=row, column=1, sticky="ew", pady=1)
+            self.path_details.append(field)
+        self.tree.bind("<<TreeviewSelect>>", self._inspect_pair)
         horizontal = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
         horizontal.pack(side="bottom",fill="x")
         self.tree.configure(xscrollcommand=horizontal.set)
@@ -971,6 +991,9 @@ class SyncPlanDialog(tk.Toplevel):
         cancel.pack(side="right")
         execute = ttk.Button(buttons, text=tr("Execute Copy Plan"), command=self.execute)
         execute.pack(side="right", padx=(0, 4))
+        self.review_progress.pack(side="left", fill="x", expand=True)
+        ToolTip(cancel, lambda: tr("Cancel")+" (Esc)")
+        ToolTip(execute, lambda: tr("Execute Copy Plan")+" (Ctrl+Enter)")
         self.bind("<Escape>", lambda _event: self.cancel())
         self.bind("<Control-Return>", lambda _event: self.execute())
         self.protocol("WM_DELETE_WINDOW", self.cancel)
@@ -979,13 +1002,30 @@ class SyncPlanDialog(tk.Toplevel):
         def fill(start=0):
             stop = min(len(plans), start+150)
             for source, target in plans[start:stop]:
-                self.tree.insert("", "end", values=(str(source), str(target)))
+                self.tree.insert("", "end", values=(Path(source).name, str(source), str(target)))
+            if not start and stop:
+                first = self.tree.get_children()[0]
+                self.tree.selection_set(first)
+                self.tree.focus(first)
+            self.review_progress.configure(text=f"{stop} / {len(plans)}")
             if stop < len(plans):
                 schedule_owned_after(self,'review',5,lambda:fill(stop))
             else:
-                self.ready = True
-                execute.state(['!disabled'])
+                self.ready = bool(plans)
+                if self.ready:
+                    execute.state(['!disabled'])
         fill()
+
+    def _inspect_pair(self, _event=None):
+        selected = self.tree.selection()
+        if not selected:
+            return
+        for entry, value in zip(self.path_details, self.tree.item(selected[0], "values")[1:]):
+            entry.configure(state="normal")
+            entry.delete(0, "end")
+            entry.insert(0, value)
+            entry.configure(state="readonly")
+            entry.xview_moveto(1)
 
     def execute(self):
         if not self.ready: return

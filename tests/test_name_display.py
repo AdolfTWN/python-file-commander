@@ -5,7 +5,7 @@ from pycommander.app import middle_ellipsize
 
 class NameDisplayTests(unittest.TestCase):
     def test_narrow_columns_do_not_split_two_digit_identifiers(self):
-        for width in range(15, 30):
+        for width in range(4, 30):
             labels = [middle_ellipsize(f"Engineering report {i:02} release", width, len)
                       for i in range(40)]
             self.assertEqual(len(set(labels)), 40, width)

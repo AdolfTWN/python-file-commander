@@ -75,6 +75,24 @@ with tempfile.TemporaryDirectory(prefix='pfc-screen-flow-') as raw:
             app.panel_count_var.set(count);app.apply_panel_count(save=False);pump(app)
             assert len(app.visible_panes())==count
             assert within(app.zoom_combo,app),('Zoom lost after layout',count)
+            assert all(within(p.quick_filter_entry,p) for p in app.visible_panes())
+        # A wide single workspace must not steal the width of newly added panes.
+        for count in (1, 4, 3, 2):
+            app.panel_count_var.set(count);app.apply_panel_count(save=False)
+            app.font_size_var.set('300');app.select_manual_font_size()
+            app.geometry('1000x640+0+0');pump(app,.4)
+            panes=app.visible_panes()
+            widths=[p.winfo_width() for p in panes]
+            assert max(widths)-min(widths)<24, widths
+            for p in panes:
+                assert within(p.quick_filter_entry,p) and within(p.clear_filter_button,p), widths
+                assert p.quick_filter_entry.winfo_width() >= 50
+        app.font_size_var.set('large');app.select_manual_font_size();pump(app)
+        app._auto_font_sash_press()
+        app.split.sashpos(0,round(.4*app.split.winfo_width()))
+        app._auto_font_sash_release()
+        app.geometry('1240x690+0+0');pump(app)
+        assert abs(app.split.sashpos(0)/app.split.winfo_width()-.4)<.025
         app.search();pump(app);s=app.search_window
         s.geometry('1000x650+5000+0');s.activate();pump(app,.5)
         assert within(s.mask_entry,s)

@@ -163,6 +163,17 @@ with tempfile.TemporaryDirectory(prefix='pfc-interaction-soak-') as raw:
             app.geometry(f'{1260 if cycle%2 else 1000}x700+0+0')
             app.font_size_var.set(('small','large','xl')[cycle%3]);app.select_manual_font_size()
             app.panel_count_var.set((1,2,3,4)[cycle%4]);app.apply_panel_count(save=False);pump(app)
+            if cycle % 4 == 1:
+                stage[0]='theme-and-filter-roundtrip'
+                app.color_scheme_var.set(('light','light_grey','dark')[cycle%3])
+                app.apply_color_scheme(save=False);pump(app)
+                pane=app.visible_panes()[-1]
+                pane.quick_filter_entry.focus_force();pump(app)
+                assert app.active is pane and 'P1' in app.action_button_by_hotkey['F5'].cget('text')
+                pane.quick_filter_var.set('pfc-no-such-match')
+                assert not pane.selected_paths()
+                pane.clear_quick_filter();pump(app)
+                assert pane.tree.get_children() and pane.quick_filter_entry.winfo_ismapped()
             stage[0]='settings-open'
             app.show_settings();pump(app,.02);dialog=app.settings_window
             dialog.show_page(pfc.SETTINGS_CATEGORIES[cycle%len(pfc.SETTINGS_CATEGORIES)][0]);pump(app,.02)

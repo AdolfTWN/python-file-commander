@@ -58,16 +58,16 @@ TAB_STYLES = {
 
 COLOR_SCHEMES = {
     "light": {
-        "window": "#f0f2f4", "surface": "#ffffff", "surface_alt": "#e8edf1",
-        "text": "#17232c", "muted": "#526575", "border": "#8fa0ad",
-        "header": "#243b53", "header_text": "#f4f8fb", "header_muted": "#c9e5f5",
-        "header_button": "#31536e", "header_active": "#3d6888",
-        "button": "#e7ecef", "button_active": "#d4e2eb", "entry": "#ffffff",
-        "selection": "#1683e2", "inactive_selection": "#91a9bd",
-        "tab_bar": "#9eafbd", "tab_default": "#e4edf3", "tab_text": "#10202c",
+        "window": "#f3f6fa", "surface": "#ffffff", "surface_alt": "#eaf0f7",
+        "text": "#14263b", "muted": "#465c73", "border": "#aabacc",
+        "header": "#132d49", "header_text": "#ffffff", "header_muted": "#c0dcf8",
+        "header_button": "#1d3c5b", "header_active": "#305d86",
+        "button": "#edf3fa", "button_active": "#d2e6fc", "entry": "#ffffff",
+        "selection": "#075fba", "inactive_selection": "#d9e7f6",
+        "tab_bar": "#dbe5f1", "tab_default": "#ebf1f7", "tab_text": "#20364c",
         "tab_lock_bg": "#414141", "tab_lock_fg": "#fafafa",
         "menu": "#f0f0f0", "menu_text": "#101010", "menu_disabled": "#777777",
-        "menu_active": "#087bdc", "menu_active_text": "#ffffff", "separator": "#b8b8b8",
+        "menu_active": "#075fba", "menu_active_text": "#ffffff", "separator": "#b8c7d6",
         "gutter": "#e5ebef", "gutter_text": "#526575", "content": "#ffffff",
         "diff": "#ffe1a8", "current_diff": "#ffb347", "match": "#fff0a6",
         "left_header": "#2d668f", "right_header": "#9b5d2e", "map_header": "#263d4c",
@@ -79,24 +79,24 @@ COLOR_SCHEMES = {
         "header": "#30495e", "header_text": "#f6f8fa", "header_muted": "#d5e5ef",
         "header_button": "#3b5c74", "header_active": "#4a708b",
         "button": "#d4dbe0", "button_active": "#c4d2dc", "entry": "#f8f9fa",
-        "selection": "#187ecb", "inactive_selection": "#829bab",
-        "tab_bar": "#899ca9", "tab_default": "#dce5eb", "tab_text": "#14232d",
+        "selection": "#16597e", "inactive_selection": "#c4d4e1",
+        "tab_bar": "#c1cdd5", "tab_default": "#dce5eb", "tab_text": "#14232d",
         "tab_lock_bg": "#414141", "tab_lock_fg": "#fafafa",
         "menu": "#e1e5e8", "menu_text": "#15212a", "menu_disabled": "#727b82",
-        "menu_active": "#147fc7", "menu_active_text": "#ffffff", "separator": "#a1abb2",
+        "menu_active": "#16597e", "menu_active_text": "#ffffff", "separator": "#a1abb2",
         "gutter": "#d5dde2", "gutter_text": "#52616c", "content": "#f4f6f7",
         "diff": "#f2d29a", "current_diff": "#eaa34d", "match": "#eee09a",
         "left_header": "#326789", "right_header": "#90603b", "map_header": "#304552",
         "tooltip": "#fff7c7", "tooltip_text": "#18232c",
     },
     "dark": {
-        "window": "#20262c", "surface": "#282f36", "surface_alt": "#323b43",
-        "text": "#edf2f6", "muted": "#a9b8c3", "border": "#5d6d79",
+        "window": "#18222e", "surface": "#202d3b", "surface_alt": "#29394a",
+        "text": "#f0f5fb", "muted": "#bdccdc", "border": "#53677c",
         "header": "#142b3d", "header_text": "#f4f8fb", "header_muted": "#bcd9e9",
         "header_button": "#294b64", "header_active": "#376985",
         "button": "#354049", "button_active": "#465865", "entry": "#242b31",
-        "selection": "#1976bd", "inactive_selection": "#526b7b",
-        "tab_bar": "#354754", "tab_default": "#657887", "tab_text": "#ffffff",
+        "selection": "#14669f", "inactive_selection": "#40556a",
+        "tab_bar": "#142130", "tab_default": "#354960", "tab_text": "#ffffff",
         "tab_lock_bg": "#dedede", "tab_lock_fg": "#252525",
         "menu": "#2b3238", "menu_text": "#edf2f6", "menu_disabled": "#87939c",
         "menu_active": "#176fa8", "menu_active_text": "#ffffff", "separator": "#53616b",
@@ -132,7 +132,7 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
     style.configure("TLabel", background=palette["window"], foreground=palette["text"])
     style.configure("TButton", background=palette["button"], foreground=palette["text"],
                     bordercolor=palette["border"], lightcolor=palette["button"],
-                    darkcolor=palette["border"])
+                    darkcolor=palette["button"])
     style.map("TButton", background=[("disabled", palette["surface_alt"]),
                                      ("pressed", palette["selection"]),
                                      ("active", palette["button_active"])],
@@ -142,7 +142,17 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
         style.map(name, background=[("active", palette["window"])],
                   foreground=[("disabled", palette["muted"])])
     style.configure("TEntry", fieldbackground=palette["entry"], foreground=palette["text"],
-                    insertcolor=palette["text"], bordercolor=palette["border"])
+                    insertcolor=palette["text"], bordercolor=palette["border"],
+                    lightcolor=palette["entry"], darkcolor=palette["entry"])
+    focus_color = "#79c7ff" if palette == COLOR_SCHEMES["dark"] else palette["selection"]
+    for name in ("TEntry", "TCombobox", "TButton"):
+        style.map(name, bordercolor=[("focus", focus_color)], lightcolor=[("focus", focus_color)],
+                  darkcolor=[("focus", focus_color)])
+    style.configure("Primary.TButton", background=palette["selection"], foreground="#ffffff",
+                    lightcolor=palette["selection"], darkcolor=palette["selection"])
+    style.map("Primary.TButton", background=[("disabled", palette["surface_alt"]),
+              ("pressed", palette["header"]), ("active", palette["header_active"])],
+              foreground=[("disabled", palette["muted"])])
     style.configure("TCombobox", fieldbackground=palette["entry"], background=palette["button"],
                     foreground=palette["text"], arrowcolor=palette["text"],
                     bordercolor=palette["border"])
@@ -151,6 +161,7 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
     style.configure("Treeview", background=palette["surface"], fieldbackground=palette["surface"],
                     foreground=palette["text"], bordercolor=palette["border"])
     style.configure("Treeview.Heading", background=palette["surface_alt"], foreground=palette["text"],
+                    lightcolor=palette["surface_alt"], darkcolor=palette["surface_alt"],
                     bordercolor=palette["border"])
     style.map("Treeview.Heading", background=[("active", palette["button_active"])])
     for name, selected in (("Active.Treeview", palette["selection"]),
@@ -160,12 +171,13 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
         style.configure(name, background=palette["surface"], fieldbackground=palette["surface"],
                         foreground=palette["text"], bordercolor=palette["border"])
         style.map(name, background=[("selected", selected)],
-                  foreground=[("selected", "#ffffff")])
+                  foreground=[("selected", palette["text"] if name == "Inactive.Treeview" else "#ffffff")])
         style.configure(name + ".Heading", background=palette["surface_alt"],
                         foreground=palette["text"], bordercolor=palette["border"])
     style.configure("TNotebook", background=palette["tab_bar"], bordercolor=palette["border"])
     style.configure("TNotebook.Tab", background=palette["tab_default"], foreground=palette["tab_text"])
     style.configure("TScrollbar", background=palette["button"], troughcolor=palette["surface_alt"],
+                    lightcolor=palette["button"], darkcolor=palette["button"],
                     arrowcolor=palette["text"], bordercolor=palette["border"])
 
 
@@ -767,6 +779,8 @@ class ChamferNotebook(ttk.Frame):
                 width = max(width, title_width + icon_inset + icon_size + icon_gap + 6)
             key = normalize_tab_color(self._colors.get(child, "default"))
             color = self.palette["tab_default"] if key == "default" else TAB_COLORS[key][1]
+            if selected and key == "default":
+                color = self.palette["surface"]
             top = 0 if selected else max(4, round(height * 0.22))
             bottom = height if selected else height - 3
             corner = max(6, round(height * 0.28))
@@ -806,9 +820,10 @@ class ChamferNotebook(ttk.Frame):
         for selected, points, color, text, text_color, left, width, top, child, lock, tab_inset, smooth in sorted(
                 drawings, key=lambda item: item[0]):
             self.bar.create_polygon(points, fill=color,
-                                    outline=self.palette["text"] if selected else self.palette["border"],
-                                    width=3 if selected else 1, smooth=smooth, splinesteps=18)
+                                    outline=self.palette["border"], width=1, smooth=smooth, splinesteps=18)
             if selected:
+                self.bar.create_line(left + 8, 2, left + width - 8, 2,
+                                     fill=self.palette["selection"], width=3)
                 self.bar.create_line(left + 2, height - 2, left + width - 2, height - 2,
                                      fill=color, width=4)
             if lock in {'locked', 'reset'}:
@@ -866,7 +881,9 @@ class ChamferNotebook(ttk.Frame):
 
     def _draw_groups(self, font):
         self.group_bar.delete('all'); self._group_ranges=[]
-        if self.bar.winfo_manager()!='pack' or not self._tabs or not any(self._group_identity(p)[0] for p in self._tabs):
+        if (self.bar.winfo_manager()!='pack' or not self._tabs
+                or not any(self._group_identity(p)[0] for p in self._tabs)
+                or (self.panel_number and not any(getattr(p, 'tab_group', '') for p in self._tabs))):
             self.group_bar.pack_forget(); return
         if not hasattr(self,'_group_font'):self._group_font=tkfont.Font(self)
         self._group_font.configure(family=font.actual('family'),size=font.cget('size'),weight='normal')

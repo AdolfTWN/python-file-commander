@@ -29,6 +29,12 @@ with tempfile.TemporaryDirectory() as raw:
         app.geometry('1400x760')
         pane = app.left_tabs.current(); pane.navigate(root); app.set_active(pane)
         tree, units = pane.tree, pane.size_units
+        def size_cells():
+            # The canvas pool also paints shortened names and dates. Identify
+            # size overlays by position, never by the unit being tested.
+            size_column = '#' + str(tuple(tree.cget('displaycolumns')).index('size') + 1)
+            return [cell for cell in units.cells if cell.winfo_ismapped()
+                    and tree.identify_column(cell.winfo_x()+cell.winfo_width()//2) == size_column]
         for theme in ('light_grey', 'dark', 'light'):
             app.color_scheme_var.set(theme); app.apply_color_scheme(save=False)
             for scale in module.FONT_SCALES:
@@ -46,7 +52,7 @@ with tempfile.TemporaryDirectory() as raw:
                 assert tree.column('size', 'width') < old_width
                 assert units.bold.actual('weight') == 'bold'
                 assert units.bold.cget('size') == font.cget('size')
-                mapped = [c for c in units.cells if c.winfo_ismapped()]
+                mapped = size_cells()
                 assert mapped, (theme, scale)
                 for cell in mapped:
                     ids = cell.find_all()
@@ -75,7 +81,7 @@ with tempfile.TemporaryDirectory() as raw:
         # Actual small-file values use the new formatter, not synthetic fixtures.
         pane.refresh(); settle(app)
         assert all(tree.set(iid, 'size') == '4 B' for iid in tree.get_children())
-        assert not any(c.winfo_ismapped() for c in units.cells)
+        assert not size_cells()
         assert not errors, errors
         if '--screenshot' in sys.argv:
             app.font_size_var.set('small'); app.apply_font_size(save=False); settle(app)

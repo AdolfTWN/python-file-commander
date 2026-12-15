@@ -144,5 +144,13 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(widths['name'],230)
         self.assertGreaterEqual(widths['folder'],150)
 
+    def test_search_prioritizes_location_without_overflow(self):
+        for width in (880, 970, 1000, 1280, 1620):
+            widths = search_column_widths(width, dict(name=820, folder=970, size=88,
+                                                      attributes=112, modified=166, ext=60))
+            self.assertLessEqual(sum(widths.values()), width)
+            self.assertGreaterEqual(widths["name"], 130)
+            self.assertGreaterEqual(widths["folder"], int(width * .23))
+
 
 if __name__ == "__main__": unittest.main()

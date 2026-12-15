@@ -21,6 +21,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    "Date": ("日期", "日期", "날짜"),
+    "Inspect one row · Copy applies to all {count}": ("逐列檢視 · 確認將複製全部 {count} 項", "逐行查看 · 确认将复制全部 {count} 项", "행별 확인 · 전체 {count}개 복사"),
+    "Redesigned: Higher contrast, compact panel controls and clearer copy and move directions.": ("改版：提高對比，精簡面板控制區，標明複製與移動方向。", "改版：提高对比度，精简面板控件，标明复制和移动方向。", "변경: 대비 향상, 간결한 패널, 명확한 복사 및 이동 방향."),
+    "Fixed: Quick Filter targets the focused panel and keeps search results in their tab.": ("修正：快速篩選作用於焦點面板，保留搜尋分頁的結果。", "修复：快速筛选针对焦点面板，保留搜索标签页的结果。", "수정: 빠른 필터는 현재 패널에 적용되며 검색 결과 탭을 유지합니다."),
+    "Improved: F4 keyboard navigation, changed filter alerts and full paths in F9 review.": ("改善：F4 鍵盤導覽與條件變更提示，F9 可檢視完整路徑。", "改进：F4 键盘导航和条件变更提示，F9 可查看完整路径。", "개선: F4 키보드 탐색 및 조건 변경 안내, F9 전체 경로 확인."),
+    "Filter:": ("篩選：", "筛选：", "필터:"),
+    "Ctrl+Y: filter   ↓: file list   Esc: clear": ("Ctrl+Y 篩選   ↓ 回清單   Esc 清除", "Ctrl+Y 筛选   ↓ 回列表   Esc 清除", "Ctrl+Y 필터   ↓ 파일 목록   Esc 지우기"),
+    "Enter: search   ↓: results   Ctrl+F: name": ("Enter 搜尋   ↓ 看結果   Ctrl+F 回檔名", "Enter 搜索   ↓ 看结果   Ctrl+F 回文件名", "Enter 검색   ↓ 결과   Ctrl+F 이름"),
+    "Filters changed · Search again": ("條件已變更，請重新搜尋", "条件已变更，请重新搜索", "조건 변경됨 · 다시 검색하세요"),
     "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.": ("修正：F9 不取代資料夾，覆寫檔案前會再檢查衝突。", "修复：F9 不替换文件夹，覆盖文件前会再次检查冲突。", "수정: F9은 폴더를 교체하지 않으며 파일 교체 전 충돌을 다시 확인합니다."),
     "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.": ("改善：內容比對、可取消的結果顯示、預覽搜尋與資料夾反應速度。", "改进：内容比较、可取消的结果显示、预览搜索与文件夹响应速度。", "개선: 내용 비교, 결과 표시 취소, 미리 보기 검색 및 폴더 응답성."),
     "Improved: High-zoom structure keys, transfer labels and diagnostic summaries.": ("改善：高倍率下的結構欄位、複製及移動標示與診斷摘要。", "改进：高倍率下的结构字段、复制和移动标签与诊断摘要。", "개선: 고배율 구조 키, 전송 레이블 및 진단 요약."),
@@ -4537,16 +4546,16 @@ TAB_STYLES = {
 
 COLOR_SCHEMES = {
     "light": {
-        "window": "#f0f2f4", "surface": "#ffffff", "surface_alt": "#e8edf1",
-        "text": "#17232c", "muted": "#526575", "border": "#8fa0ad",
-        "header": "#243b53", "header_text": "#f4f8fb", "header_muted": "#c9e5f5",
-        "header_button": "#31536e", "header_active": "#3d6888",
-        "button": "#e7ecef", "button_active": "#d4e2eb", "entry": "#ffffff",
-        "selection": "#1683e2", "inactive_selection": "#91a9bd",
-        "tab_bar": "#9eafbd", "tab_default": "#e4edf3", "tab_text": "#10202c",
+        "window": "#f3f6fa", "surface": "#ffffff", "surface_alt": "#eaf0f7",
+        "text": "#14263b", "muted": "#465c73", "border": "#aabacc",
+        "header": "#132d49", "header_text": "#ffffff", "header_muted": "#c0dcf8",
+        "header_button": "#1d3c5b", "header_active": "#305d86",
+        "button": "#edf3fa", "button_active": "#d2e6fc", "entry": "#ffffff",
+        "selection": "#075fba", "inactive_selection": "#d9e7f6",
+        "tab_bar": "#dbe5f1", "tab_default": "#ebf1f7", "tab_text": "#20364c",
         "tab_lock_bg": "#414141", "tab_lock_fg": "#fafafa",
         "menu": "#f0f0f0", "menu_text": "#101010", "menu_disabled": "#777777",
-        "menu_active": "#087bdc", "menu_active_text": "#ffffff", "separator": "#b8b8b8",
+        "menu_active": "#075fba", "menu_active_text": "#ffffff", "separator": "#b8c7d6",
         "gutter": "#e5ebef", "gutter_text": "#526575", "content": "#ffffff",
         "diff": "#ffe1a8", "current_diff": "#ffb347", "match": "#fff0a6",
         "left_header": "#2d668f", "right_header": "#9b5d2e", "map_header": "#263d4c",
@@ -4558,24 +4567,24 @@ COLOR_SCHEMES = {
         "header": "#30495e", "header_text": "#f6f8fa", "header_muted": "#d5e5ef",
         "header_button": "#3b5c74", "header_active": "#4a708b",
         "button": "#d4dbe0", "button_active": "#c4d2dc", "entry": "#f8f9fa",
-        "selection": "#187ecb", "inactive_selection": "#829bab",
-        "tab_bar": "#899ca9", "tab_default": "#dce5eb", "tab_text": "#14232d",
+        "selection": "#16597e", "inactive_selection": "#c4d4e1",
+        "tab_bar": "#c1cdd5", "tab_default": "#dce5eb", "tab_text": "#14232d",
         "tab_lock_bg": "#414141", "tab_lock_fg": "#fafafa",
         "menu": "#e1e5e8", "menu_text": "#15212a", "menu_disabled": "#727b82",
-        "menu_active": "#147fc7", "menu_active_text": "#ffffff", "separator": "#a1abb2",
+        "menu_active": "#16597e", "menu_active_text": "#ffffff", "separator": "#a1abb2",
         "gutter": "#d5dde2", "gutter_text": "#52616c", "content": "#f4f6f7",
         "diff": "#f2d29a", "current_diff": "#eaa34d", "match": "#eee09a",
         "left_header": "#326789", "right_header": "#90603b", "map_header": "#304552",
         "tooltip": "#fff7c7", "tooltip_text": "#18232c",
     },
     "dark": {
-        "window": "#20262c", "surface": "#282f36", "surface_alt": "#323b43",
-        "text": "#edf2f6", "muted": "#a9b8c3", "border": "#5d6d79",
+        "window": "#18222e", "surface": "#202d3b", "surface_alt": "#29394a",
+        "text": "#f0f5fb", "muted": "#bdccdc", "border": "#53677c",
         "header": "#142b3d", "header_text": "#f4f8fb", "header_muted": "#bcd9e9",
         "header_button": "#294b64", "header_active": "#376985",
         "button": "#354049", "button_active": "#465865", "entry": "#242b31",
-        "selection": "#1976bd", "inactive_selection": "#526b7b",
-        "tab_bar": "#354754", "tab_default": "#657887", "tab_text": "#ffffff",
+        "selection": "#14669f", "inactive_selection": "#40556a",
+        "tab_bar": "#142130", "tab_default": "#354960", "tab_text": "#ffffff",
         "tab_lock_bg": "#dedede", "tab_lock_fg": "#252525",
         "menu": "#2b3238", "menu_text": "#edf2f6", "menu_disabled": "#87939c",
         "menu_active": "#176fa8", "menu_active_text": "#ffffff", "separator": "#53616b",
@@ -4611,7 +4620,7 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
     style.configure("TLabel", background=palette["window"], foreground=palette["text"])
     style.configure("TButton", background=palette["button"], foreground=palette["text"],
                     bordercolor=palette["border"], lightcolor=palette["button"],
-                    darkcolor=palette["border"])
+                    darkcolor=palette["button"])
     style.map("TButton", background=[("disabled", palette["surface_alt"]),
                                      ("pressed", palette["selection"]),
                                      ("active", palette["button_active"])],
@@ -4621,7 +4630,17 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
         style.map(name, background=[("active", palette["window"])],
                   foreground=[("disabled", palette["muted"])])
     style.configure("TEntry", fieldbackground=palette["entry"], foreground=palette["text"],
-                    insertcolor=palette["text"], bordercolor=palette["border"])
+                    insertcolor=palette["text"], bordercolor=palette["border"],
+                    lightcolor=palette["entry"], darkcolor=palette["entry"])
+    focus_color = "#79c7ff" if palette == COLOR_SCHEMES["dark"] else palette["selection"]
+    for name in ("TEntry", "TCombobox", "TButton"):
+        style.map(name, bordercolor=[("focus", focus_color)], lightcolor=[("focus", focus_color)],
+                  darkcolor=[("focus", focus_color)])
+    style.configure("Primary.TButton", background=palette["selection"], foreground="#ffffff",
+                    lightcolor=palette["selection"], darkcolor=palette["selection"])
+    style.map("Primary.TButton", background=[("disabled", palette["surface_alt"]),
+              ("pressed", palette["header"]), ("active", palette["header_active"])],
+              foreground=[("disabled", palette["muted"])])
     style.configure("TCombobox", fieldbackground=palette["entry"], background=palette["button"],
                     foreground=palette["text"], arrowcolor=palette["text"],
                     bordercolor=palette["border"])
@@ -4630,6 +4649,7 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
     style.configure("Treeview", background=palette["surface"], fieldbackground=palette["surface"],
                     foreground=palette["text"], bordercolor=palette["border"])
     style.configure("Treeview.Heading", background=palette["surface_alt"], foreground=palette["text"],
+                    lightcolor=palette["surface_alt"], darkcolor=palette["surface_alt"],
                     bordercolor=palette["border"])
     style.map("Treeview.Heading", background=[("active", palette["button_active"])])
     for name, selected in (("Active.Treeview", palette["selection"]),
@@ -4639,12 +4659,13 @@ def configure_ttk_theme(root, palette: dict[str, str]) -> None:
         style.configure(name, background=palette["surface"], fieldbackground=palette["surface"],
                         foreground=palette["text"], bordercolor=palette["border"])
         style.map(name, background=[("selected", selected)],
-                  foreground=[("selected", "#ffffff")])
+                  foreground=[("selected", palette["text"] if name == "Inactive.Treeview" else "#ffffff")])
         style.configure(name + ".Heading", background=palette["surface_alt"],
                         foreground=palette["text"], bordercolor=palette["border"])
     style.configure("TNotebook", background=palette["tab_bar"], bordercolor=palette["border"])
     style.configure("TNotebook.Tab", background=palette["tab_default"], foreground=palette["tab_text"])
     style.configure("TScrollbar", background=palette["button"], troughcolor=palette["surface_alt"],
+                    lightcolor=palette["button"], darkcolor=palette["button"],
                     arrowcolor=palette["text"], bordercolor=palette["border"])
 
 
@@ -5246,6 +5267,8 @@ class ChamferNotebook(ttk.Frame):
                 width = max(width, title_width + icon_inset + icon_size + icon_gap + 6)
             key = normalize_tab_color(self._colors.get(child, "default"))
             color = self.palette["tab_default"] if key == "default" else TAB_COLORS[key][1]
+            if selected and key == "default":
+                color = self.palette["surface"]
             top = 0 if selected else max(4, round(height * 0.22))
             bottom = height if selected else height - 3
             corner = max(6, round(height * 0.28))
@@ -5285,9 +5308,10 @@ class ChamferNotebook(ttk.Frame):
         for selected, points, color, text, text_color, left, width, top, child, lock, tab_inset, smooth in sorted(
                 drawings, key=lambda item: item[0]):
             self.bar.create_polygon(points, fill=color,
-                                    outline=self.palette["text"] if selected else self.palette["border"],
-                                    width=3 if selected else 1, smooth=smooth, splinesteps=18)
+                                    outline=self.palette["border"], width=1, smooth=smooth, splinesteps=18)
             if selected:
+                self.bar.create_line(left + 8, 2, left + width - 8, 2,
+                                     fill=self.palette["selection"], width=3)
                 self.bar.create_line(left + 2, height - 2, left + width - 2, height - 2,
                                      fill=color, width=4)
             if lock in {'locked', 'reset'}:
@@ -5345,7 +5369,9 @@ class ChamferNotebook(ttk.Frame):
 
     def _draw_groups(self, font):
         self.group_bar.delete('all'); self._group_ranges=[]
-        if self.bar.winfo_manager()!='pack' or not self._tabs or not any(self._group_identity(p)[0] for p in self._tabs):
+        if (self.bar.winfo_manager()!='pack' or not self._tabs
+                or not any(self._group_identity(p)[0] for p in self._tabs)
+                or (self.panel_number and not any(getattr(p, 'tab_group', '') for p in self._tabs))):
             self.group_bar.pack_forget(); return
         if not hasattr(self,'_group_font'):self._group_font=tkfont.Font(self)
         self._group_font.configure(family=font.actual('family'),size=font.cget('size'),weight='normal')
@@ -6758,7 +6784,8 @@ class SizeUnitCells:
                     cell.coords('number',1,h/2)
                     cell.itemconfigure('number',anchor='w',text=self.shorten(label,w-4,self.font.measure),
                                        font=self.font,fill=style.lookup(name,'foreground',states) or 'black')
-                    cell.place(x=x,y=top,width=w,height=h)
+                    # Cover the native label right up to the extension boundary.
+                    cell.place(x=x,y=top,width=w+2,height=h)
                     cell.tk.call('raise',cell._w)
             box = self.tree.bbox(iid, "size" if emphasis else "#0")
             if not box:
@@ -10009,9 +10036,9 @@ class SettingsLayoutPreview(ttk.Frame):
             if row==0:self._folder(x+5,y)
             else:c.create_rectangle(x+8,y-6,x+17,y+6,fill=p['surface_alt'],outline=p['border'])
             if width>=80:
-                self._text(x+24,y,name,width-29,color='#ffffff' if selected else p['text'],tag='file-name')
+                self._text(x+24,y,name,width-29,color='#ffffff' if selected and index==0 else p['text'],tag='file-name')
             else:
-                c.create_line(x+24,y,x+width-6,y,fill='#ffffff' if selected else p['muted'],tags='file-row')
+                c.create_line(x+24,y,x+width-6,y,fill=('#ffffff' if index==0 else p['text']) if selected else p['muted'],tags='file-row')
 
     def _draw(self):
         if self._job is not None:self.after_cancel(self._job);self._job=None
@@ -15986,20 +16013,40 @@ class SyncPlanDialog(tk.Toplevel):
         super().__init__(parent)
         self.result = False
         self.title(tr("Safe Sync — Dry Run"))
+        self.configure(background=ttk.Style(self).lookup("TFrame", "background"))
         self.geometry("1000x560"); self.minsize(680, 380); self.transient(parent)
-        ttk.Label(self, text=tr("Review all {count} copy operation(s)", count=len(plans)),
-                  font="TkHeadingFont", padding=(8, 8, 8, 2)).pack(anchor="w")
+        heading = ttk.Label(self, text=tr("Inspect one row · Copy applies to all {count}", count=len(plans)),
+                            font="TkHeadingFont", padding=(8, 8, 8, 2))
+        heading.pack(fill="x")
+        heading.bind("<Configure>", lambda e: heading.configure(wraplength=max(160, e.width-24)))
         warning = ttk.Label(self, text=tr("Replace overwrites existing files. Folders are never replaced."),
                             padding=(8, 0, 8, 6))
         warning.pack(fill="x")
         warning.bind("<Configure>", lambda e: warning.configure(wraplength=max(160,e.width-24)))
-        self.tree = ttk.Treeview(self, columns=("source", "destination"), show="headings")
+        self.tree = ttk.Treeview(self, columns=("name", "source", "destination"), show="headings",
+                                 style="PFCCompare.Treeview", selectmode="browse")
+        self.tree.heading("name", text=tr("Name"))
+        self.tree.column("name", width=230, minwidth=120)
         self.tree.heading("source", text=tr("Source")); self.tree.heading("destination", text=tr("Destination"))
-        self.tree.column("source", width=470); self.tree.column("destination", width=470)
+        for column in ("source", "destination"):
+            self.tree.column(column, width=290, minwidth=170)
         self.ready = False
         scroll = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         buttons = ttk.Frame(self, padding=8); buttons.pack(side="bottom",fill="x")
+        self.review_progress = ttk.Label(buttons, anchor="w")
+        # The table can clip a common path prefix at high zoom. Let users
+        # inspect either full path without scrolling the other column away.
+        details = ttk.Frame(self, padding=(8, 2))
+        details.pack(side="bottom", fill="x")
+        details.columnconfigure(1, weight=1)
+        self.path_details = []
+        for row, title in enumerate(("Source", "Destination")):
+            ttk.Label(details, text=tr(title)).grid(row=row, column=0, sticky="w", padx=(0, 6))
+            field = ttk.Entry(details, width=8, state="readonly")
+            field.grid(row=row, column=1, sticky="ew", pady=1)
+            self.path_details.append(field)
+        self.tree.bind("<<TreeviewSelect>>", self._inspect_pair)
         horizontal = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
         horizontal.pack(side="bottom",fill="x")
         self.tree.configure(xscrollcommand=horizontal.set)
@@ -16008,6 +16055,9 @@ class SyncPlanDialog(tk.Toplevel):
         cancel.pack(side="right")
         execute = ttk.Button(buttons, text=tr("Execute Copy Plan"), command=self.execute)
         execute.pack(side="right", padx=(0, 4))
+        self.review_progress.pack(side="left", fill="x", expand=True)
+        ToolTip(cancel, lambda: tr("Cancel")+" (Esc)")
+        ToolTip(execute, lambda: tr("Execute Copy Plan")+" (Ctrl+Enter)")
         self.bind("<Escape>", lambda _event: self.cancel())
         self.bind("<Control-Return>", lambda _event: self.execute())
         self.protocol("WM_DELETE_WINDOW", self.cancel)
@@ -16016,13 +16066,30 @@ class SyncPlanDialog(tk.Toplevel):
         def fill(start=0):
             stop = min(len(plans), start+150)
             for source, target in plans[start:stop]:
-                self.tree.insert("", "end", values=(str(source), str(target)))
+                self.tree.insert("", "end", values=(Path(source).name, str(source), str(target)))
+            if not start and stop:
+                first = self.tree.get_children()[0]
+                self.tree.selection_set(first)
+                self.tree.focus(first)
+            self.review_progress.configure(text=f"{stop} / {len(plans)}")
             if stop < len(plans):
                 schedule_owned_after(self,'review',5,lambda:fill(stop))
             else:
-                self.ready = True
-                execute.state(['!disabled'])
+                self.ready = bool(plans)
+                if self.ready:
+                    execute.state(['!disabled'])
         fill()
+
+    def _inspect_pair(self, _event=None):
+        selected = self.tree.selection()
+        if not selected:
+            return
+        for entry, value in zip(self.path_details, self.tree.item(selected[0], "values")[1:]):
+            entry.configure(state="normal")
+            entry.delete(0, "end")
+            entry.insert(0, value)
+            entry.configure(state="readonly")
+            entry.xview_moveto(1)
 
     def execute(self):
         if not self.ready: return
@@ -42449,7 +42516,9 @@ def search_column_widths(available: int, desired: dict[str, int]) -> dict[str, i
     flexible = max(280, available - sum(fixed.values()) - 8)
     wanted_name = min(max(desired.get("name", 160), 130), int(available * .48))
     # A long containing path must not crowd short, otherwise-readable names.
-    name = wanted_name
+    # Keep a meaningful part of both paths visible within the flexible budget.
+    folder_floor = max(150, min(desired.get("folder", 150), int(available * .23)))
+    name = min(wanted_name, max(130, flexible - folder_floor))
     folder = max(150, flexible - name)
     return {"name": name, "folder": folder, **fixed}
 
@@ -42596,6 +42665,7 @@ class SearchWindow(tk.Toplevel):
             entry.pack(side='left', fill='x', expand=True)
             self.query_rows.append((entry, related))
             entry.bind("<Return>", lambda _event: (self.start(),'break')[1])
+            entry.bind("<Down>", self._focus_results)
             if row == 1: self.mask_entry = entry
         options = self.query_rows[0][1]
         ttk.Label(options, text=tr("Depth:")).pack(side="left")
@@ -42622,7 +42692,10 @@ class SearchWindow(tk.Toplevel):
         ttk.Entry(days,textvariable=self.days_var,width=4).pack(side='left',padx=3)
         ttk.Label(days,text=tr('days')).pack(side='left')
         advanced.columnconfigure(1,weight=1)
-        self.find_button = ttk.Button(form, text=tr('Search'), width=0, padding=(14,5), command=self.start)
+        self.find_button = ttk.Button(form, text=tr('Search'), width=0, padding=(14,5),
+                                      style="Primary.TButton", command=self.start)
+        self.bind("<Control-f>", self._focus_mask)
+        ToolTip(self.mask_entry, lambda: tr("Enter: search   ↓: results   Ctrl+F: name"), delay=500)
         self.find_button.grid(row=1,column=2,sticky='nsew',padx=(8,0))
         self.cancel_button = ttk.Button(form, text=tr('Stop'), width=0, command=self.cancel, state='disabled')
         self.cancel_button.grid(row=2,column=2,sticky='ew',padx=(8,0))
@@ -42659,11 +42732,13 @@ class SearchWindow(tk.Toplevel):
         footer = ttk.Frame(self, padding=(7, 2)); footer.pack(side='bottom', fill='x')
         self.criteria_label = ttk.Label(footer, anchor='w', width=1)
         self.criteria_label.pack(side='left', fill='x', expand=True)
+        self.navigation_hint = ttk.Label(footer, text=tr("Enter: search   ↓: results   Ctrl+F: name"))
+        footer.bind("<Configure>", self._layout_shortcuts)
         ToolTip(self.criteria_label, lambda: self.criteria_label.cget('text'))
         body = ttk.Frame(self); body.pack(fill="both", expand=True)
         columns = ("folder", "size", "modified", "ext", "attributes")
         self.tree = ttk.Treeview(body, columns=columns, show="tree headings", selectmode="extended",
-                                 displaycolumns=('attributes','folder','size','modified','ext'),
+                                 displaycolumns=('folder','size','modified','ext','attributes'),
                                  style="PFCSearch.Treeview")
         self.tree.heading("#0", text=tr("Name") + " ▲", command=lambda: self.change_sort("name")); self.tree.column("#0", width=260, stretch=False)
         for col, width in (("folder", 460), ("size", 90), ("modified", 140), ("ext", 60), ("attributes", 90)):
@@ -42682,15 +42757,53 @@ class SearchWindow(tk.Toplevel):
         self.tree.bind('<Shift-F10>',self.context_menu)
         self.tree.bind('<<TreeviewSelect>>',lambda _e:self._sync_result_actions())
         self.tree.bind("<Configure>", self._schedule_column_resize)
-        for variable in (self.mask_var, self.content_var, self.case_var, self.depth_var,
-                         self.files_var, self.folders_var, self.min_size_var,
-                         self.max_size_var, self.days_var, self.size_unit_var):
-            variable.trace_add("write", self._update_criteria_summary)
+        # Do not retain a second tuple of Tk variables beyond destroy().
+        # Only immutable values may survive a cancelled background search.
+        self._submitted_fields = None
+        for name in self._query_names:
+            getattr(self, name).trace_add("write", self._update_criteria_summary)
         self._update_criteria_summary()
         self._show_search_state()
         self.apply_color_scheme(getattr(master, "palette", color_scheme("light")))
         self._window_visibility=WindowVisibilityGuard(self,fit_to_monitor=True,role='F4 Search')
         install_button_tooltips(self); schedule_owned_idle(self,'activate',self.activate)
+
+    _query_names = ("path_var", "mask_var", "content_var", "case_var", "depth_var",
+                    "files_var", "folders_var", "min_size_var", "max_size_var",
+                    "days_var", "size_unit_var")
+
+    def _query_values(self):
+        return tuple(getattr(self, name).get() for name in self._query_names)
+
+    def _layout_shortcuts(self, _event=None):
+        hint = self.navigation_hint
+        room = hint.master.winfo_width() - hint.winfo_reqwidth() - 36
+        if room >= tkfont.nametofont("TkDefaultFont").measure(self.criteria_label.cget("text")):
+            if not hint.winfo_manager():
+                hint.pack(side="right", padx=(10, 0))
+        elif hint.winfo_manager():
+            hint.pack_forget()
+
+    def _focus_mask(self, _event=None):
+        if not self.mask_entry.instate(["disabled"]):
+            self.mask_entry.focus_set()
+            self.mask_entry.selection_range(0, "end")
+        return "break"
+
+    def _focus_results(self, _event=None):
+        selected = self.tree.selection()
+        target = self.tree.focus()
+        if not selected:
+            target = next(iter(self.tree.get_children()), None)
+            if target:
+                self.tree.selection_set(target)
+        elif target not in selected:
+            target = selected[0]
+        if target:
+            self.tree.focus(target)
+            self.tree.see(target)
+            self.tree.focus_set()
+        return "break"
 
     def _layout_controls(self,event=None):
         if event is not None and event.widget is not self:return
@@ -42751,7 +42864,7 @@ class SearchWindow(tk.Toplevel):
             "size": heading.measure(tr("Size")) + 28,
             "modified": heading.measure(tr("Modified")) + 28,
             "ext": heading.measure(tr("Ext")) + 28,
-            "attributes": max(heading.measure(tr("Attributes")), font.measure(tr('Hidden')+' · '+tr('System'))) + 24,
+            "attributes": heading.measure(tr("Attributes")) + 24,
         }
         for iid in self.tree.get_children():
             values = self.tree.item(iid, "values")
@@ -42784,6 +42897,7 @@ class SearchWindow(tk.Toplevel):
 
     def apply_color_scheme(self, palette) -> None:
         self.palette = palette
+        self.navigation_hint.configure(foreground=palette["muted"])
         self.configure(background=palette["window"])
         self._style_checks()
 
@@ -42848,6 +42962,7 @@ class SearchWindow(tk.Toplevel):
         reset_job = getattr(self, '_reset_job', None)
         if reset_job is not None:
             self.after_cancel(reset_job)
+        self._submitted_fields = None
         self.clear_filters()
         self.mask_var.set('')
         self.tree.delete(*self.tree.get_children())
@@ -42895,6 +43010,9 @@ class SearchWindow(tk.Toplevel):
         if self.case_var.get():
             parts.append(tr("Case sensitive"))
         self.criteria_label.configure(text=f"{tr('Filters:')} " + " · ".join(parts))
+        self._layout_shortcuts()
+        if self._submitted_fields is not None:
+            self._show_search_state()
 
     def clear_filters(self) -> None:
         self.mask_var.set("*")
@@ -42962,6 +43080,7 @@ class SearchWindow(tk.Toplevel):
         self.tree.delete(*self.tree.get_children()); self.results=[]; self.item_data.clear(); self.cancel_event.clear()
         self._reset_column_measurements()
         self.find_button.configure(state="disabled"); self.cancel_button.configure(state="normal")
+        self._submitted_fields = self._query_values()
         self.search_state='running'; self._scanned_folders=self._skipped=0
         self._set_query_enabled(False)
         self._progress_started = time.monotonic(); self._elapsed_finished = None
@@ -43055,6 +43174,9 @@ class SearchWindow(tk.Toplevel):
                 'partial':'Search incomplete — {count} found; some items could not be read',
                 'failed':'Search failed — {count} partial results'}
         status=tr(labels[self.search_state],count=count)
+        if (self.search_state == "complete" and self._submitted_fields is not None
+                and self._query_values() != self._submitted_fields):
+            status = tr("Filters changed · Search again")
         if self.status.cget('text')!=status:self.status.configure(text=status)
         if self.search_state!='ready':
             elapsed=max(0,int(time.monotonic()-self._progress_started))
@@ -43193,9 +43315,7 @@ class SearchWindow(tk.Toplevel):
             try:progress.stop()
             except tk.TclError:pass
         super().destroy()
-        release_owned_variables(self,'path_var','mask_var','content_var','case_var','depth_var',
-                                'files_var','folders_var','min_size_var','max_size_var',
-                                'days_var','size_unit_var')
+        release_owned_variables(self, *self._query_names)
 
 
 # Source: pycommander/multirename.py
@@ -45178,7 +45298,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-__version__ = "0.19.9"
+__version__ = "0.20.0"
 
 
 
@@ -45294,6 +45414,12 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
                 prefix_length -= 1
             else:
                 break
+        # When even the shortest context would obscure a revision, keep
+        # the complete identifier rather than displaying identical suffixes.
+        token = identifiers[-1][2]
+        minimal = "…" + token + ("…" if identifiers[-1][1] < stem_end else "") + suffix
+        if measure(minimal) <= max_width:
+            return minimal
     right = min(8, max(1, len(text) - 1))
     while right > 1 and measure(marker + text[-right:]) > max_width:
         right -= 1
@@ -45317,6 +45443,11 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = "2026/12/15"
 VERSION_HISTORY = (
+    ("v0.20.0", "2026/12/15", (
+        "Redesigned: Higher contrast, compact panel controls and clearer copy and move directions.",
+        "Fixed: Quick Filter targets the focused panel and keeps search results in their tab.",
+        "Improved: F4 keyboard navigation, changed filter alerts and full paths in F9 review.",
+    )),
     ("v0.19.9", "2026/12/15", (
         "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.",
         "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.",
@@ -46420,19 +46551,36 @@ class FilePane(ttk.Frame):
         self.name_marquee = NameMarquee(self)
         self.size_units = SizeUnitCells(self, middle_ellipsize)
         self.tree.tag_configure("PFC_DROP_TARGET", background="#8ec8f0", foreground="#102b3c")
-        self.quick_filter_bar = ttk.Frame(self)
-        ttk.Label(self.quick_filter_bar, text=tr("Quick Filter:")).pack(side="left")
-        self.quick_filter_entry = ttk.Entry(self.quick_filter_bar, textvariable=self.quick_filter_var)
+        self.footer = ttk.Frame(self)
+        self.footer.pack(side="bottom", fill="x", pady=(3, 1), before=frame)
+        self.summary_bar = ttk.Frame(self.footer)
+        self.panel_badge = tk.Label(self.summary_bar, padx=3, pady=1, borderwidth=0, width=4)
+        self.panel_badge.pack(side="left", padx=(1, 5))
+        self.panel_badge.bind("<Button-1>", lambda _: self.focus_file_list())
+        self.status = ttk.Label(self.summary_bar, anchor="w")
+        self.status.pack(side="left", fill="x", expand=True)
+        ToolTip(self.status, lambda: self.status.cget("text"), delay=500)
+        self.quick_filter_bar = ttk.Frame(self.footer)
+        self.filter_label = ttk.Label(self.quick_filter_bar, text=tr("Filter:"))
+        self.filter_label.pack(side="left")
+        self.filter_label.bind("<Button-1>", lambda _: self.toggle_quick_filter())
+        self.quick_filter_entry = ttk.Entry(self.quick_filter_bar, width=5, textvariable=self.quick_filter_var)
+        self.clear_filter_button = ttk.Button(self.quick_filter_bar, text="×", width=2,
+                                              command=self.clear_quick_filter, state="disabled")
+        self.clear_filter_button.pack(side="right")
         self.quick_filter_entry.pack(side="left", fill="x", expand=True, padx=(4, 3))
-        ttk.Button(self.quick_filter_bar, text="×", width=3, command=self.clear_quick_filter).pack(side="right")
+        ToolTip(self.quick_filter_entry, lambda: tr("Ctrl+Y: filter   ↓: file list   Esc: clear"), delay=650)
+        self.quick_filter_entry.bind("<FocusIn>", lambda _: self.on_activate(self), add="+")
         self.quick_filter_entry.bind("<Escape>", lambda _event: self.clear_quick_filter())
-        self.quick_filter_entry.bind("<Return>", lambda _event: self.focus_file_list())
+        for sequence in ("<Return>", "<Down>"):
+            self.quick_filter_entry.bind(sequence, self._leave_filter)
+        self._filter_anchor = None
         self.quick_filter_var.trace_add("write", self._quick_filter_changed)
-        self.status = ttk.Label(self, anchor="w")
-        # Reserve controls before the expanding file list. Pack allocation is
-        # ordered: packing them last can silently unmap them on small displays.
-        self.quick_filter_bar.pack(side="bottom", fill="x", pady=(2, 0), before=frame)
-        self.status.pack(side="bottom", fill="x", pady=(3, 0), before=frame)
+        self.summary_bar.pack(fill="x")
+        self.quick_filter_bar.pack(fill="x")
+        self._footer_inline = False
+        self.footer.bind("<Configure>", self._layout_footer)
+        self.status.bind("<Configure>", self._layout_footer)
         install_button_tooltips(self)
         self._vcs_poll_job=self.after(150, self._poll_vcs_results)
         self.navigate(self.path)
@@ -46449,13 +46597,25 @@ class FilePane(ttk.Frame):
             marker = (" ▼" if self.reverse else " ▲") if column == self.sort_column else ""
             self.tree.heading("#0" if column == "name" else column,
                               text=self.heading_labels[column] + marker)
-        for child in self.quick_filter_bar.winfo_children():
-            if isinstance(child, ttk.Label):
-                child.configure(text=tr("Quick Filter:"))
-                break
+        self.filter_label.configure(text=tr("Filter:"))
         self._update_view_mode_button()
         self.path_bar.redraw()
         self.refresh()
+
+    def _layout_footer(self, _event=None):
+        # Reserve a useful input width; never squeeze a warning behind the filter.
+        minimum = tkfont.nametofont("TkDefaultFont").measure("000")
+        if self.footer.winfo_width() < (self.filter_label.winfo_reqwidth()
+                + self.clear_filter_button.winfo_reqwidth() + minimum * 2 + 12):
+            self.filter_label.pack_forget()
+        elif not self.filter_label.winfo_manager():
+            self.filter_label.pack(side="left", before=self.quick_filter_entry)
+        inline = self.footer.winfo_width() >= (
+            self.summary_bar.winfo_reqwidth() + self.quick_filter_bar.winfo_reqwidth() + minimum + 10)
+        if inline != self._footer_inline:
+            self._footer_inline = inline
+            self.summary_bar.pack_configure(side="left" if inline else "top", padx=(0, 8 if inline else 0))
+            self.quick_filter_bar.pack_configure(side="left" if inline else "top", expand=inline)
 
     def _update_view_mode_button(self) -> None:
         labels = {"list": "List", "folder": "Folder tree", "file": "File tree"}
@@ -46470,7 +46630,13 @@ class FilePane(ttk.Frame):
         # The icon represents hidden path text and must stay visible.
         if not self.home_button.winfo_manager():
             self.home_button.pack(side="left", after=self.up_button)
-        self.view_mode_button.configure(text=(icons[self.view_mode] if compact else tr(labels[self.view_mode])) + " ▾")
+        tiny = self.winfo_width() < em * 11
+        if tiny:
+            self.path_bar.edit_button.grid_remove()
+        else:
+            self.path_bar.edit_button.grid()
+        self.view_mode_button.configure(text=(icons[self.view_mode] if compact else tr(labels[self.view_mode]))
+                                        + ("" if tiny else " ▾"))
 
     def show_view_modes(self) -> str:
         self.on_activate(self)
@@ -47315,6 +47481,11 @@ class FilePane(ttk.Frame):
         scroll_position = self.tree.yview()[0] if self.tree.get_children() else 0.0
         if reset_view:
             selected, expanded, scroll_position = set(), set(), 0.0
+        if reset_view or (self._filter_anchor and self._filter_anchor[0] != key):
+            self._filter_anchor = None
+        if _reuse_listing and self._filter_anchor and not selected and not self.tree.get_children():
+            focused_path = self._filter_anchor[1]
+            selected = {focused_path}
         latency_call(monitor, 'Clear previous file rows', self.tree.delete, *self.tree.get_children())
         self._row_icons.clear()
         self._date_values.clear()
@@ -47361,9 +47532,11 @@ class FilePane(ttk.Frame):
             entries=latency_call(monitor, 'Sort file rows', ordered_listing, entries,
                                  self.sort_column,self.reverse,self.mix_sorting)
             total = latency_call(monitor, 'Build file rows', self._build_file_rows, entries, selected, focused_path)
-            filter_status = tr(" — filter: {filter}", filter=self.quick_filter_var.get().strip()) if needle else ""
-            self.status.configure(text=tr("{count} items   {size}", count=len(self.tree.get_children()),
-                                          size=format_size(total)) + filter_status)
+            shown = len(self.tree.get_children())
+            summary = tr("{count} items   {size}", count=shown, size=format_size(total))
+            if needle:
+                summary = f"{shown} / {len(rows)}   {format_size(total)}" if shown else tr("No matches")
+            self.status.configure(text=summary)
             unavailable=sum(row.metadata is None for row in entries)
             if unavailable:self.status.configure(text=self.status.cget('text')+tr(' · {count} unavailable',count=unavailable))
             if self._listing_failure_key is not None:
@@ -47427,6 +47600,12 @@ class FilePane(ttk.Frame):
         children = self.tree.get_children()
         rows = None
         fixed_total = 0
+        available = max(1, self.tree.winfo_width() - 4)
+        name_minimum = max(120, min(round(available * .45), font.measure('M' * 18)))
+        if available < font.measure("M" * 10):
+            # One useful filename beats a single character plus extension.
+            # Detail columns remain reachable via horizontal scrolling.
+            name_minimum = max(name_minimum, available)
         for value_index, column in enumerate(self.columns):
             if column not in self.tree.cget('displaycolumns'):
                 continue
@@ -47436,6 +47615,14 @@ class FilePane(ttk.Frame):
                 continue
             cell_padding = max(8, font.measure(" ") * 2) if column == "size" else padding
             measure = self.size_units.measure if column == "size" else font.measure
+            if column == "modified":
+                marker = (" ▼" if self.reverse else " ▲") if self.sort_column == column else ""
+                room = available - name_minimum - fixed_total
+                heading = self.heading_labels[column] + marker
+                narrow = font.measure(heading) + padding > room
+                if narrow:
+                    heading = tr("Date") + marker
+                self.tree.heading(column, text=heading, anchor="w" if narrow else "center")
             heading_width = font.measure(str(self.tree.heading(column, "text"))) + cell_padding
             measured = heading_width
             if rows is None:
@@ -47455,10 +47642,8 @@ class FilePane(ttk.Frame):
             width = max(minimum, min(measured, maximum))
             self.tree.column(column, width=width, minwidth=minimum, stretch=False)
             fixed_total += width
-        available = max(1, self.tree.winfo_width() - 4)
         # Detail fields keep their readable sizes, but must not crush Name to
         # one icon and a character. Overflow belongs in the horizontal scrollbar.
-        name_minimum = max(120, min(round(available * .45), font.measure('M' * 18)))
         self.tree.column("#0", width=max(name_minimum, available - fixed_total), minwidth=name_minimum,
                          stretch=True)
         # Names are already set at insertion/refresh; scrolling uses a clipped
@@ -47545,24 +47730,33 @@ class FilePane(ttk.Frame):
         self.tree.focus_set()
 
     def _quick_filter_changed(self, *_args) -> None:
+        self.clear_filter_button.configure(state="normal" if self.quick_filter_var.get() else "disabled")
         if self.mode in ("files","search_results"):
+            current = self.tree.focus()
+            if current and current in self.tree.selection() and self.tree.item(current, "tags"):
+                self._filter_anchor = self._listing_snapshot_key, self.tree.item(current, "tags")[0]
             self.refresh(_reuse_listing=True)
+            if not self.quick_filter_var.get():
+                self._filter_anchor = None
             self.on_change()
 
     def set_quick_filter(self, value: str) -> None:
         self.quick_filter_var.set(value)
 
     def toggle_quick_filter(self) -> str:
-        if self.mode != "files":
+        if self.mode not in ("files", "search_results"):
             self.mode = "files"; self.path_bar.set_location(self.display_path()); self.refresh()
         self.quick_filter_entry.focus_set()
         self.quick_filter_entry.selection_range(0, "end")
         return "break"
 
     def clear_quick_filter(self) -> str:
-        self.quick_filter_var.set("")
+        if self.quick_filter_var.get():
+            self.quick_filter_var.set("")
+        return self._leave_filter()
+
+    def _leave_filter(self, _event=None) -> str:
         self.focus_file_list()
-        self.on_change()
         return "break"
 
     def open_selected(self, _event=None) -> None:
@@ -47676,6 +47870,12 @@ class FilePane(ttk.Frame):
     def set_active_appearance(self, active: bool, palette=None) -> None:
         self.tree.configure(style="Active.Treeview" if active else "Inactive.Treeview")
         colors = palette or {}
+        owner = self.winfo_toplevel()
+        if hasattr(owner, "panel_tabs") and owner.panel_tabs:
+            number = owner._tabs_for(self).panel_number
+            self.panel_badge.configure(text=("▶ " if active else "") + f"P{number}",
+                                       background=colors.get("selection" if active else "inactive_selection", "#075fba"),
+                                       foreground="#ffffff" if active else colors.get("text", "#ffffff"))
         self.active_indicator.configure(
             background=colors.get("selection", "#0078d4") if active
             else colors.get("border", "#9aa7b3"))
@@ -48904,7 +49104,8 @@ class Commander(tk.Tk):
         version_label = tk.Label(header, text=f"v{__version__}", font=self._role_fonts['auxiliary'],
                                  background=header_bg, foreground=self.palette["header_muted"])
         version_label.pack(side="left", padx=(0, 10))
-        button_style = dict(font=menu_font, relief="flat", borderwidth=1, padx=8, pady=3,
+        button_style = dict(font=menu_font, relief="flat", borderwidth=0, padx=9, pady=3,
+                            highlightbackground=header_bg, highlightcolor=header_fg,
                             cursor="hand2",
                             background=self.palette["header_button"], foreground=header_fg,
                             activebackground=active_bg, activeforeground="#ffffff")
@@ -49090,6 +49291,10 @@ class Commander(tk.Tk):
         self.versions_menu_button = versions_button
         self.header_left_widgets = (title, version_label, files_button, go_button, view_button,
                                     tools_button, versions_button)
+        self.command_button = tk.Button(self.clipboard_summary_frame, text=tr("Command search")+"   Ctrl+Shift+P",
+                                        command=self.show_command_palette,
+                                        **{**button_style, "font": self._role_fonts["auxiliary"], "pady": 0})
+        self._clipboard_visual_key = None
         self.files_menu = files
         self.clipboard_menu = clipboard_menu
         self.operation_settings_menu = operation_settings
@@ -49316,10 +49521,13 @@ class Commander(tk.Tk):
             canvas.create_text(detail_x + font.measure(detail), center_y, text=trailing,
                                anchor="w", fill="#c9e5f5", font=font)
         bounds = canvas.bbox("all")
+        self.command_button.place_forget()
         if bounds is not None:
             shift = frame_width - bounds[2] - 2
             if shift > 0:
                 canvas.move("all", shift, 0)
+            if shift >= self.command_button.winfo_reqwidth()+24 and self.compare_target is None:
+                self.command_button.place(x=8, rely=.5, anchor="w")
 
     def set_active(self, pane: FilePane) -> None:
         previous = getattr(self, 'active', None)
@@ -49371,8 +49579,13 @@ class Commander(tk.Tk):
         source_index = visible.index(source_tabs)
         target_number = transfer_target_index(source_index, len(visible)) + 1
         for key, verb in (('F5','Copy'),('F6','Move')):
-            label = f"{key} {tr(verb)} → P{target_number}"
-            self.action_bar.set_label(key, label, f"{key} {tr(verb)}→P{target_number}")
+            if target_number <= source_index:
+                label = f"{key} P{target_number} ← {tr(verb)}"
+                compact = f"{key} P{target_number}←{tr(verb)}"
+            else:
+                label = f"{key} {tr(verb)} → P{target_number}"
+                compact = f"{key} {tr(verb)}→P{target_number}"
+            self.action_bar.set_label(key, label, compact)
 
     def get_tab_color(self, path: Path) -> str:
         return self._tab_colors.get(str(path), "default")
@@ -49417,6 +49630,21 @@ class Commander(tk.Tk):
             # divider, otherwise a late size request can collapse the tree.
             if self._single_layout and len(self.split.panes()) == 2:
                 self.split.sashpos(0, round(self.split.winfo_width()*self._tree_ratio))
+            elif not self._single_layout:
+                count = len(self.split.panes())
+                width = self.split.winfo_width()
+                if count < 2 or width <= 1:
+                    return
+                # Tk retains absolute requests from the previous panel count.
+                # Start balanced and preserve deliberate user splits on resize.
+                ratios = getattr(self, "_panel_splits", {}).get(count)
+                minimum = min(180, width // count)
+                for i in range(1, count):
+                    requested = width * (ratios[i-1] if ratios else i / count)
+                    lower = self.split.sashpos(i-2) if i > 1 else 0
+                    target = min(width - minimum*(count-i), max(lower + minimum, round(requested)))
+                    if abs(self.split.sashpos(i-1) - target) > 1:
+                        self.split.sashpos(i-1, target)
         finally:
             self._placing_tree_sash = False
 
@@ -49431,6 +49659,11 @@ class Commander(tk.Tk):
     def _auto_font_sash_release(self, _event=None):
         positions = tuple(self.split.sashpos(i) for i in range(len(self.split.panes())-1))
         if getattr(self, '_auto_sash_positions', positions) != positions:
+            if not self._single_layout:
+                if not hasattr(self, "_panel_splits"):
+                    self._panel_splits = {}
+                width = max(1, self.split.winfo_width())
+                self._panel_splits[len(positions)+1] = tuple(x / width for x in positions)
             self._last_auto_window_size = None
             self._schedule_auto_font_size()
 
@@ -49516,6 +49749,8 @@ class Commander(tk.Tk):
         else:
             self.set_active(self.active)
         self.update_idletasks()
+        if count > 1:
+            self._place_tree_sash()
         self._schedule_auto_font_size(delay=0)
         if save:
             self.save_config()
@@ -51295,6 +51530,7 @@ class Commander(tk.Tk):
 
     def _set_compare_target(self, path: Path | None) -> None:
         self.compare_target = Path(path) if path is not None else None
+        self._clipboard_visual_key = None
         self._update_compare_target_label()
 
     def _update_compare_target_label(self) -> None:
@@ -51305,6 +51541,8 @@ class Commander(tk.Tk):
             label.place_forget()
         else:
             full = tr("Compare Target - {path}", path=str(self.compare_target))
+            if hasattr(self, "command_button") and self.command_button.winfo_exists():
+                self.command_button.place_forget()
             font = tkfont.Font(font=label.cget("font"))
             header_width = max(400, int(getattr(self, "header", self).winfo_width()))
             maximum = max(180, min(760, int(header_width * .44)))
@@ -51353,10 +51591,10 @@ class Commander(tk.Tk):
     def _build_zoom_controls(self, parent) -> None:
         self.zoom_frame = ttk.Frame(parent)
         self.zoom_frame.pack(side="right", padx=(2, 0))
-        # Larger percentage, vertically grouped hints: no width added on hover.
+        # Keep zoom reachable without reserving three rows below the lists.
         self._zoom_font = tkfont.Font(family=tkfont.nametofont("TkDefaultFont").actual("family"),
                                      size=-max(16, round(self._base_tk_scaling * 11)))
-        self._zoom_hint_font = tkfont.Font(family=self._zoom_font.actual('family'), size=-12)
+        self._zoom_hint_font = tkfont.Font(family=self._zoom_font.actual('family'), size=-16)
         style = ttk.Style(self)
         style.configure('Zoom.TMenubutton', font=self._zoom_font, padding=0)
         style.configure('Zoom.TButton', font=self._zoom_hint_font, padding=0, relief='flat')
@@ -51369,16 +51607,16 @@ class Commander(tk.Tk):
         self.zoom_percent_var = tk.StringVar()
         self.zoom_minus = ttk.Button(self.zoom_frame, text="−", width=1, style="Zoom.TButton",
                                      command=lambda: self.adjust_zoom(-1))
-        self.zoom_minus.grid(row=2, column=0, sticky='ew')
-        self.zoom_combo = ttk.Menubutton(self.zoom_frame, width=4,
+        self.zoom_minus.grid(row=0, column=0, sticky='nsew', ipadx=3)
+        self.zoom_combo = ttk.Menubutton(self.zoom_frame, width=5,
                                       textvariable=self.zoom_percent_var, style="Zoom.TMenubutton")
-        self.zoom_combo.grid(row=1, column=0, sticky='ew')
+        self.zoom_combo.grid(row=0, column=1, sticky='nsew', ipady=2)
         self.zoom_menu = tk.Menu(self.zoom_combo, tearoff=False, font="TkMenuFont")
         self.zoom_combo.configure(menu=self.zoom_menu)
         self._rebuild_zoom_menu()
         self.zoom_plus = ttk.Button(self.zoom_frame, text="+", width=1, style="Zoom.TButton",
                                     command=lambda: self.adjust_zoom(1))
-        self.zoom_plus.grid(row=0, column=0, sticky='ew')
+        self.zoom_plus.grid(row=0, column=2, sticky='nsew', ipadx=3)
         for widget in (self.zoom_frame,self.zoom_minus,self.zoom_combo,self.zoom_plus):
             widget.bind('<Enter>', lambda e: self._zoom_reveal(True), add='+')
             widget.bind('<Motion>', lambda e: self._zoom_reveal(True), add='+')
@@ -51400,9 +51638,7 @@ class Commander(tk.Tk):
         state = (active, fg, bg)
         if getattr(self, '_zoom_hover_state', None) == state: return
         self._zoom_hover_state = state
-        if not active:
-            a, b = self.winfo_rgb(fg), self.winfo_rgb(bg)
-            fg = '#'+''.join(f'{round((x*.35+y*.65)/257):02x}' for x, y in zip(a, b))
+        ttk.Style(self).configure('Zoom.TMenubutton', foreground=fg, background=bg)
         ttk.Style(self).configure('Zoom.TButton', foreground=fg,
                                   relief='raised' if active else 'flat')
 
@@ -51699,8 +51935,9 @@ class Commander(tk.Tk):
             title, version, *buttons = self.header_left_widgets
             title.configure(background=palette["header"], foreground=palette["header_text"])
             version.configure(background=palette["header"], foreground=palette["header_muted"])
-            for button in buttons:
+            for button in (*buttons, self.command_button):
                 button.configure(background=palette["header_button"],
+                                 highlightbackground=palette["header"],
                                  foreground=palette["header_text"],
                                  activebackground=palette["header_active"],
                                  activeforeground="#ffffff")

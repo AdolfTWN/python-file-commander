@@ -108,7 +108,8 @@ class SizeUnitCells:
                     cell.coords('number',1,h/2)
                     cell.itemconfigure('number',anchor='w',text=self.shorten(label,w-4,self.font.measure),
                                        font=self.font,fill=style.lookup(name,'foreground',states) or 'black')
-                    cell.place(x=x,y=top,width=w,height=h)
+                    # Cover the native label right up to the extension boundary.
+                    cell.place(x=x,y=top,width=w+2,height=h)
                     cell.tk.call('raise',cell._w)
             box = self.tree.bbox(iid, "size" if emphasis else "#0")
             if not box:

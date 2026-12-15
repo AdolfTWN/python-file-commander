@@ -11,6 +11,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    "Date": ("日期", "日期", "날짜"),
+    "Inspect one row · Copy applies to all {count}": ("逐列檢視 · 確認將複製全部 {count} 項", "逐行查看 · 确认将复制全部 {count} 项", "행별 확인 · 전체 {count}개 복사"),
+    "Redesigned: Higher contrast, compact panel controls and clearer copy and move directions.": ("改版：提高對比，精簡面板控制區，標明複製與移動方向。", "改版：提高对比度，精简面板控件，标明复制和移动方向。", "변경: 대비 향상, 간결한 패널, 명확한 복사 및 이동 방향."),
+    "Fixed: Quick Filter targets the focused panel and keeps search results in their tab.": ("修正：快速篩選作用於焦點面板，保留搜尋分頁的結果。", "修复：快速筛选针对焦点面板，保留搜索标签页的结果。", "수정: 빠른 필터는 현재 패널에 적용되며 검색 결과 탭을 유지합니다."),
+    "Improved: F4 keyboard navigation, changed filter alerts and full paths in F9 review.": ("改善：F4 鍵盤導覽與條件變更提示，F9 可檢視完整路徑。", "改进：F4 键盘导航和条件变更提示，F9 可查看完整路径。", "개선: F4 키보드 탐색 및 조건 변경 안내, F9 전체 경로 확인."),
+    "Filter:": ("篩選：", "筛选：", "필터:"),
+    "Ctrl+Y: filter   ↓: file list   Esc: clear": ("Ctrl+Y 篩選   ↓ 回清單   Esc 清除", "Ctrl+Y 筛选   ↓ 回列表   Esc 清除", "Ctrl+Y 필터   ↓ 파일 목록   Esc 지우기"),
+    "Enter: search   ↓: results   Ctrl+F: name": ("Enter 搜尋   ↓ 看結果   Ctrl+F 回檔名", "Enter 搜索   ↓ 看结果   Ctrl+F 回文件名", "Enter 검색   ↓ 결과   Ctrl+F 이름"),
+    "Filters changed · Search again": ("條件已變更，請重新搜尋", "条件已变更，请重新搜索", "조건 변경됨 · 다시 검색하세요"),
     "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.": ("修正：F9 不取代資料夾，覆寫檔案前會再檢查衝突。", "修复：F9 不替换文件夹，覆盖文件前会再次检查冲突。", "수정: F9은 폴더를 교체하지 않으며 파일 교체 전 충돌을 다시 확인합니다."),
     "Improved: Content comparison, cancellable result display, preview search and folder responsiveness.": ("改善：內容比對、可取消的結果顯示、預覽搜尋與資料夾反應速度。", "改进：内容比较、可取消的结果显示、预览搜索与文件夹响应速度。", "개선: 내용 비교, 결과 표시 취소, 미리 보기 검색 및 폴더 응답성."),
     "Improved: High-zoom structure keys, transfer labels and diagnostic summaries.": ("改善：高倍率下的結構欄位、複製及移動標示與診斷摘要。", "改进：高倍率下的结构字段、复制和移动标签与诊断摘要。", "개선: 고배율 구조 키, 전송 레이블 및 진단 요약."),

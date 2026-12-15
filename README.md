@@ -1,6 +1,13 @@
 # Python File Commander
 
-Current code: **v0.19.9** — F9 compares content by default and separates text
+Current code: **v0.20.0** — The active panel has a ▶ marker. F5/F6 show
+the destination panel. Click a filter or press Ctrl+Y, type, then use ↓ or
+Enter to return to the list, or Esc to clear. Search-result tabs keep their scope.
+In F4, Enter starts a search, ↓ moves to results, F3 previews and Ctrl+F
+returns to the name filter. In F9 review, select any row to inspect both full
+paths. Selection is for inspection only: confirming applies the entire plan.
+
+Since **v0.19.9**, F9 compares content by default and separates text
 equivalence from byte equality. It skips file/folder conflicts, rechecks each
 replacement, and never recursively deletes folders. Review the copy plan before
 executing: Replace can overwrite existing files. Esc cancels a pending review.

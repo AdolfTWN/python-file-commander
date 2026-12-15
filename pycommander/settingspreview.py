@@ -99,9 +99,9 @@ class SettingsLayoutPreview(ttk.Frame):
             if row==0:self._folder(x+5,y)
             else:c.create_rectangle(x+8,y-6,x+17,y+6,fill=p['surface_alt'],outline=p['border'])
             if width>=80:
-                self._text(x+24,y,name,width-29,color='#ffffff' if selected else p['text'],tag='file-name')
+                self._text(x+24,y,name,width-29,color='#ffffff' if selected and index==0 else p['text'],tag='file-name')
             else:
-                c.create_line(x+24,y,x+width-6,y,fill='#ffffff' if selected else p['muted'],tags='file-row')
+                c.create_line(x+24,y,x+width-6,y,fill=('#ffffff' if index==0 else p['text']) if selected else p['muted'],tags='file-row')
 
     def _draw(self):
         if self._job is not None:self.after_cancel(self._job);self._job=None

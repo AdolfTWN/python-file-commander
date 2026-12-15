@@ -52,7 +52,7 @@ def main():
             app.auto_font_size_var.set(False)
             pane=app.active;pane.navigate(folder);pane.show_hidden=False;pane.show_system=False
             pane.set_quick_filter('not-matching-anything')
-            app.search();s=app.search_window;settle(app);s.start()
+            app.search();s=app.search_window;settle(app);s.mask_var.set('*');s.start()
             settle(app,lambda:s.worker is None)
             def row(path):
                 return next(i for i in s.tree.get_children() if s.tree.item(i,'tags')[0]==str(path))
@@ -66,7 +66,14 @@ def main():
             assert s.advanced.winfo_ismapped(), 'Size/date must not require a Filters toggle'
             assert s.tree.bind('<Button-3>') and s.tree.bind('<Shift-F10>')
             assert all(b.instate(['disabled']) for i,b in enumerate(s.result_buttons) if i!=1)
+            assert s.tree.cget('displaycolumns')[0]=='folder'
+            s.mask_entry.focus_force();settle(app)
+            s.mask_entry.event_generate('<Down>');settle(app)
+            assert s.focus_get() is s.tree and s.tree.selection()==s.tree.get_children()[:1]
+            s.tree.event_generate('<Control-f>');settle(app)
+            assert s.focus_get() is s.mask_entry and s.mask_entry.selection_present()
             s.min_size_var.set('1.5');s.max_size_var.set('2');s.size_unit_var.set('MB')
+            assert s.status.cget('text')==pfc.tr('Filters changed · Search again')
             assert s.criteria()['min_size']==1.5*1024**2 and s.criteria()['max_size']==2*1024**2
             s.clear_filters()
             # Search hotkeys must not fall through to Commander bind_all and

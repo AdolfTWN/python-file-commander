@@ -57,7 +57,9 @@ def search_column_widths(available: int, desired: dict[str, int]) -> dict[str, i
     flexible = max(280, available - sum(fixed.values()) - 8)
     wanted_name = min(max(desired.get("name", 160), 130), int(available * .48))
     # A long containing path must not crowd short, otherwise-readable names.
-    name = wanted_name
+    # Keep a meaningful part of both paths visible within the flexible budget.
+    folder_floor = max(150, min(desired.get("folder", 150), int(available * .23)))
+    name = min(wanted_name, max(130, flexible - folder_floor))
     folder = max(150, flexible - name)
     return {"name": name, "folder": folder, **fixed}
 
@@ -204,6 +206,7 @@ class SearchWindow(tk.Toplevel):
             entry.pack(side='left', fill='x', expand=True)
             self.query_rows.append((entry, related))
             entry.bind("<Return>", lambda _event: (self.start(),'break')[1])
+            entry.bind("<Down>", self._focus_results)
             if row == 1: self.mask_entry = entry
         options = self.query_rows[0][1]
         ttk.Label(options, text=tr("Depth:")).pack(side="left")
@@ -230,7 +233,10 @@ class SearchWindow(tk.Toplevel):
         ttk.Entry(days,textvariable=self.days_var,width=4).pack(side='left',padx=3)
         ttk.Label(days,text=tr('days')).pack(side='left')
         advanced.columnconfigure(1,weight=1)
-        self.find_button = ttk.Button(form, text=tr('Search'), width=0, padding=(14,5), command=self.start)
+        self.find_button = ttk.Button(form, text=tr('Search'), width=0, padding=(14,5),
+                                      style="Primary.TButton", command=self.start)
+        self.bind("<Control-f>", self._focus_mask)
+        ToolTip(self.mask_entry, lambda: tr("Enter: search   ↓: results   Ctrl+F: name"), delay=500)
         self.find_button.grid(row=1,column=2,sticky='nsew',padx=(8,0))
         self.cancel_button = ttk.Button(form, text=tr('Stop'), width=0, command=self.cancel, state='disabled')
         self.cancel_button.grid(row=2,column=2,sticky='ew',padx=(8,0))
@@ -267,11 +273,13 @@ class SearchWindow(tk.Toplevel):
         footer = ttk.Frame(self, padding=(7, 2)); footer.pack(side='bottom', fill='x')
         self.criteria_label = ttk.Label(footer, anchor='w', width=1)
         self.criteria_label.pack(side='left', fill='x', expand=True)
+        self.navigation_hint = ttk.Label(footer, text=tr("Enter: search   ↓: results   Ctrl+F: name"))
+        footer.bind("<Configure>", self._layout_shortcuts)
         ToolTip(self.criteria_label, lambda: self.criteria_label.cget('text'))
         body = ttk.Frame(self); body.pack(fill="both", expand=True)
         columns = ("folder", "size", "modified", "ext", "attributes")
         self.tree = ttk.Treeview(body, columns=columns, show="tree headings", selectmode="extended",
-                                 displaycolumns=('attributes','folder','size','modified','ext'),
+                                 displaycolumns=('folder','size','modified','ext','attributes'),
                                  style="PFCSearch.Treeview")
         self.tree.heading("#0", text=tr("Name") + " ▲", command=lambda: self.change_sort("name")); self.tree.column("#0", width=260, stretch=False)
         for col, width in (("folder", 460), ("size", 90), ("modified", 140), ("ext", 60), ("attributes", 90)):
@@ -290,15 +298,53 @@ class SearchWindow(tk.Toplevel):
         self.tree.bind('<Shift-F10>',self.context_menu)
         self.tree.bind('<<TreeviewSelect>>',lambda _e:self._sync_result_actions())
         self.tree.bind("<Configure>", self._schedule_column_resize)
-        for variable in (self.mask_var, self.content_var, self.case_var, self.depth_var,
-                         self.files_var, self.folders_var, self.min_size_var,
-                         self.max_size_var, self.days_var, self.size_unit_var):
-            variable.trace_add("write", self._update_criteria_summary)
+        # Do not retain a second tuple of Tk variables beyond destroy().
+        # Only immutable values may survive a cancelled background search.
+        self._submitted_fields = None
+        for name in self._query_names:
+            getattr(self, name).trace_add("write", self._update_criteria_summary)
         self._update_criteria_summary()
         self._show_search_state()
         self.apply_color_scheme(getattr(master, "palette", color_scheme("light")))
         self._window_visibility=WindowVisibilityGuard(self,fit_to_monitor=True,role='F4 Search')
         install_button_tooltips(self); schedule_owned_idle(self,'activate',self.activate)
+
+    _query_names = ("path_var", "mask_var", "content_var", "case_var", "depth_var",
+                    "files_var", "folders_var", "min_size_var", "max_size_var",
+                    "days_var", "size_unit_var")
+
+    def _query_values(self):
+        return tuple(getattr(self, name).get() for name in self._query_names)
+
+    def _layout_shortcuts(self, _event=None):
+        hint = self.navigation_hint
+        room = hint.master.winfo_width() - hint.winfo_reqwidth() - 36
+        if room >= tkfont.nametofont("TkDefaultFont").measure(self.criteria_label.cget("text")):
+            if not hint.winfo_manager():
+                hint.pack(side="right", padx=(10, 0))
+        elif hint.winfo_manager():
+            hint.pack_forget()
+
+    def _focus_mask(self, _event=None):
+        if not self.mask_entry.instate(["disabled"]):
+            self.mask_entry.focus_set()
+            self.mask_entry.selection_range(0, "end")
+        return "break"
+
+    def _focus_results(self, _event=None):
+        selected = self.tree.selection()
+        target = self.tree.focus()
+        if not selected:
+            target = next(iter(self.tree.get_children()), None)
+            if target:
+                self.tree.selection_set(target)
+        elif target not in selected:
+            target = selected[0]
+        if target:
+            self.tree.focus(target)
+            self.tree.see(target)
+            self.tree.focus_set()
+        return "break"
 
     def _layout_controls(self,event=None):
         if event is not None and event.widget is not self:return
@@ -359,7 +405,7 @@ class SearchWindow(tk.Toplevel):
             "size": heading.measure(tr("Size")) + 28,
             "modified": heading.measure(tr("Modified")) + 28,
             "ext": heading.measure(tr("Ext")) + 28,
-            "attributes": max(heading.measure(tr("Attributes")), font.measure(tr('Hidden')+' · '+tr('System'))) + 24,
+            "attributes": heading.measure(tr("Attributes")) + 24,
         }
         for iid in self.tree.get_children():
             values = self.tree.item(iid, "values")
@@ -392,6 +438,7 @@ class SearchWindow(tk.Toplevel):
 
     def apply_color_scheme(self, palette) -> None:
         self.palette = palette
+        self.navigation_hint.configure(foreground=palette["muted"])
         self.configure(background=palette["window"])
         self._style_checks()
 
@@ -456,6 +503,7 @@ class SearchWindow(tk.Toplevel):
         reset_job = getattr(self, '_reset_job', None)
         if reset_job is not None:
             self.after_cancel(reset_job)
+        self._submitted_fields = None
         self.clear_filters()
         self.mask_var.set('')
         self.tree.delete(*self.tree.get_children())
@@ -503,6 +551,9 @@ class SearchWindow(tk.Toplevel):
         if self.case_var.get():
             parts.append(tr("Case sensitive"))
         self.criteria_label.configure(text=f"{tr('Filters:')} " + " · ".join(parts))
+        self._layout_shortcuts()
+        if self._submitted_fields is not None:
+            self._show_search_state()
 
     def clear_filters(self) -> None:
         self.mask_var.set("*")
@@ -570,6 +621,7 @@ class SearchWindow(tk.Toplevel):
         self.tree.delete(*self.tree.get_children()); self.results=[]; self.item_data.clear(); self.cancel_event.clear()
         self._reset_column_measurements()
         self.find_button.configure(state="disabled"); self.cancel_button.configure(state="normal")
+        self._submitted_fields = self._query_values()
         self.search_state='running'; self._scanned_folders=self._skipped=0
         self._set_query_enabled(False)
         self._progress_started = time.monotonic(); self._elapsed_finished = None
@@ -663,6 +715,9 @@ class SearchWindow(tk.Toplevel):
                 'partial':'Search incomplete — {count} found; some items could not be read',
                 'failed':'Search failed — {count} partial results'}
         status=tr(labels[self.search_state],count=count)
+        if (self.search_state == "complete" and self._submitted_fields is not None
+                and self._query_values() != self._submitted_fields):
+            status = tr("Filters changed · Search again")
         if self.status.cget('text')!=status:self.status.configure(text=status)
         if self.search_state!='ready':
             elapsed=max(0,int(time.monotonic()-self._progress_started))
@@ -801,6 +856,4 @@ class SearchWindow(tk.Toplevel):
             try:progress.stop()
             except tk.TclError:pass
         super().destroy()
-        release_owned_variables(self,'path_var','mask_var','content_var','case_var','depth_var',
-                                'files_var','folders_var','min_size_var','max_size_var',
-                                'days_var','size_unit_var')
+        release_owned_variables(self, *self._query_names)

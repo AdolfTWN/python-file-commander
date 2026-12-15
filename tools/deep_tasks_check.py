@@ -59,6 +59,30 @@ class DeepTasks(unittest.TestCase):
     def _paths(self):
         return [Path(self.pane.tree.item(i,'tags')[0]) for i in self.pane.tree.get_children()]
 
+    def test_filter_scope_direction_and_zero_results(self):
+        left, right = self.app.visible_panes()
+        right.navigate(self.folder)
+        left.tree.focus_force();pump(self.app)
+        right.quick_filter_entry.focus_force();pump(self.app)
+        self.assertIs(self.app.active, right)
+        self.assertIn('P1', self.app.action_button_by_hotkey['F5'].cget('text'))
+        self.assertIn('←', self.app.action_button_by_hotkey['F6'].cget('text'))
+        right.quick_filter_var.set('beta');pump(self.app)
+        right.quick_filter_entry.event_generate('<Down>');pump(self.app)
+        self.assertIs(self.app.focus_get(), right.tree)
+        expected = [self.folder/'beta.txt']
+        self.assertEqual(right.selected_paths(), expected)
+        right.toggle_quick_filter();pump(self.app)
+        right.quick_filter_var.set('absent');pump(self.app)
+        self.assertFalse(right.selected_paths())
+        right.quick_filter_entry.event_generate('<Escape>');pump(self.app)
+        self.assertEqual(right.selected_paths(), expected)
+        right.show_file_listing(expected, 'Search results');pump(self.app)
+        right.toggle_quick_filter();pump(self.app)
+        self.assertEqual(right.mode, 'search_results')
+        self.assertEqual(len(right.tree.get_children()), 1)
+        self.assertEqual(right.selected_paths(), expected)
+
     def deny_listing(self, folder):
         module = pfc if pfc.__name__ == 'pfc' else importlib.import_module('pycommander.directorydata')
         original = module.directory_items
@@ -117,6 +141,8 @@ class DeepTasks(unittest.TestCase):
             view.set_action('right')
             self.assertEqual(view._plans(),[(a,x)])
             review=mod.SyncPlanDialog(view,view._plans());pump(self.app)
+            self.assertEqual([entry.get() for entry in review.path_details], [str(a), str(x)])
+            self.assertTrue(all(entry.instate(['readonly']) for entry in review.path_details))
             review.event_generate('<Escape>');pump(self.app)
             self.assertFalse(review.winfo_exists());self.assertFalse(review.result)
             self.assertEqual(x.read_bytes(),b'old')
