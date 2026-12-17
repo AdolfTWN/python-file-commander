@@ -242,7 +242,16 @@ class DeepTasks(unittest.TestCase):
         def stat(path,*args,**kw):
             if path.parent==self.folder:calls.append(path)
             return original(path,*args,**kw)
-        with patch.object(Path,'stat',stat):self.pane.apply_scale(1.5)
+        tree = self.pane.tree
+        rows = tree.get_children()
+        tree.selection_set(rows[-1])
+        tree.focus(rows[-1])
+        with patch.object(Path,'stat',stat):
+            self.pane.apply_scale(1.5)
+            self.pane.apply_scale(1.5)
+        self.assertEqual(rows,tree.get_children())
+        self.assertEqual((rows[-1],),tree.selection())
+        self.assertEqual(rows[-1],tree.focus())
         self.assertEqual([],calls,'Presentation-only scale reread file metadata')
         new=self.folder/'new.txt';new.write_text('new')
         self.pane.refresh_if_changed();self.assertIn(new,self._paths())

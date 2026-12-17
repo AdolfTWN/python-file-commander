@@ -3397,6 +3397,7 @@ def cloud_badge_geometry(size: int) -> tuple[int, int]:
     return diameter,size-diameter
 
 
+@lru_cache(maxsize=48)
 def folder_nav_icon_png(kind: str, size: int) -> bytes:
     """Small, antialiased navigation glyphs; no Shell calls or disk access."""
     scale, extent = size*4/24, size*4
@@ -3492,7 +3493,11 @@ class ShellIconProvider:
             if icon is None:
                 # A transient Shell lookup failure must not hide known status
                 # badges or poison the cache with an invisible image.
-                png=folder_nav_icon_png('folder' if is_dir else 'file',self.size)
+                # Share only immutable pixels. The Shell worker updates each
+                # path's Tk image independently when its own icon arrives.
+                png = latency_call(self._ui_latency, 'Prepare placeholder icon',
+                                   folder_nav_icon_png, 'folder' if is_dir else 'file',
+                                   self.size, item=path, is_dir=is_dir)
                 icon=PhotoImage(data=base64.b64encode(png).decode('ascii'),format='png')
             if icon is not None and overlay:
                 icon = self._with_overlay(icon, overlay)
@@ -45441,12 +45446,13 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
     return text[:left] + marker + text[-right:]
 
 # The single-file builder replaces this fallback with a fixed date literal.
-BUILD_DATE = "2026/12/15"
+BUILD_DATE = "2026/12/17"
 VERSION_HISTORY = (
     ("v0.20.0", "2026/12/15", (
         "Redesigned: Higher contrast, compact panel controls and clearer copy and move directions.",
         "Fixed: Quick Filter targets the focused panel and keeps search results in their tab.",
         "Improved: F4 keyboard navigation, changed filter alerts and full paths in F9 review.",
+        "Improved: Restore tabs directly, reuse placeholder artwork and zoom without rebuilding file rows.",
     )),
     ("v0.19.9", "2026/12/15", (
         "Fixed: F9 never replaces folders; conflicts are rechecked before file replacement.",
@@ -46583,7 +46589,6 @@ class FilePane(ttk.Frame):
         self.status.bind("<Configure>", self._layout_footer)
         install_button_tooltips(self)
         self._vcs_poll_job=self.after(150, self._poll_vcs_results)
-        self.navigate(self.path)
         try:
             self.shell_drop_target = ShellFileDropTarget(
                 self.tree, self._shell_files_dropped, self._shell_virtual_files_dropped)
@@ -47731,6 +47736,8 @@ class FilePane(ttk.Frame):
 
     def _quick_filter_changed(self, *_args) -> None:
         self.clear_filter_button.configure(state="normal" if self.quick_filter_var.get() else "disabled")
+        if self._listing_snapshot_key is None and self.mode == "files":
+            return  # Saved filter is set before the first navigation.
         if self.mode in ("files","search_results"):
             current = self.tree.focus()
             if current and current in self.tree.selection() and self.tree.item(current, "tags"):
@@ -47882,13 +47889,20 @@ class FilePane(ttk.Frame):
         self.name_marquee.request()
         self.size_units.request()
 
+    def redraw_row_icons(self, parent="") -> None:
+        for iid in self.tree.get_children(parent):
+            tags = self.tree.item(iid, "tags")
+            if tags and tags[0] != "PFC_INLINE_PLACEHOLDER":
+                self.tree.item(iid, image=self._icon(Path(tags[0]), self.tree.set(iid, "size") == "<DIR>"))
+            self.redraw_row_icons(iid)
+
     def apply_scale(self, scale: float) -> None:
         self.active_indicator.configure(height=max(2, round(3 * scale)))
         linespace = tkfont.nametofont("TkDefaultFont").metrics("linespace")
         icon_size = max(16, round(scaled_tree_row_height(linespace, scale) * .9))
         if self.icons.size != icon_size:
             self.icons = ShellIconProvider(icon_size, latency=self._ui_latency, owner=self)
-        self.refresh(_reuse_listing=True)
+            latency_call(self._ui_latency, 'Resize file icons', self.redraw_row_icons)
         self._schedule_column_autosize()
 
 
@@ -47903,7 +47917,7 @@ class PaneTabs(ChamferNotebook):
                  on_close_archive=lambda _pane: None,
                  on_selection=lambda: None,
                  on_tab_drag=lambda _action, _tabs, _pane, _event: False,
-                 tab_style="right_skirt", on_open_folder=None) -> None:
+                 tab_style="right_skirt", on_open_folder=None, initial_scale=1.0) -> None:
         self.on_open_folder = on_open_folder
         self.color_for = color_for
         self.on_tab_color = on_tab_color
@@ -47914,7 +47928,7 @@ class PaneTabs(ChamferNotebook):
         self.on_exit_archive = on_exit_archive
         self.on_close_archive = on_close_archive
         self.on_selection = on_selection
-        self.scale = 1.0
+        self.scale = initial_scale
         super().__init__(master, on_color_changed=self._color_changed,
                          on_lock_changed=self._lock_changed,
                          on_tabs_reordered=self._tabs_reordered,
@@ -47923,9 +47937,10 @@ class PaneTabs(ChamferNotebook):
         self.on_change = on_change
         self.bind("<<NotebookTabChanged>>", lambda _e: self._tab_changed())
         for path in initial_paths or [Path.home()]:
-            self.add_tab(path, notify=False)
+            self.add_tab(path, notify=False, restoring=True)
 
-    def add_tab(self, path: Path, notify: bool = True, position: int | None = None) -> FilePane:
+    def add_tab(self, path: Path, notify: bool = True, position: int | None = None,
+                *, restoring: bool = False) -> FilePane:
         if position is None:
             position = self.index(self.select()) + 1 if self.tabs() else 0
         pane = FilePane(self, self.on_activate, on_drag=self.on_drag,
@@ -47936,9 +47951,14 @@ class PaneTabs(ChamferNotebook):
         pane.on_change = lambda source=pane: self._pane_changed(source)
         pane.on_locked_navigation = lambda target, source=pane: (
             self.on_open_folder(source, target) if self.on_open_folder else self.add_tab(target))
-        pane.navigate(path)
         pane.apply_scale(self.scale)
-        self.add(pane, text=path.name or str(path), color="default", position=position)
+        if restoring:
+            # Load once, after saved sort, visibility and filter are known.
+            pane.path = path
+            pane.display_title = path.name or str(path)
+        elif not pane.navigate(path) and path != pane.path:
+            pane.navigate(pane.path)
+        self.add(pane, text=pane.display_title, color="default", position=position)
         self.select(pane)
         pane.tree.focus_set()
         if notify:
@@ -48268,7 +48288,8 @@ class Commander(tk.Tk):
                 on_selection=self.update_rename_action,
                 on_tab_drag=self._handle_tab_drag,
                 tab_style=self.tab_style_var.get(),
-                on_open_folder=self._open_folder_in_new_tab)
+                on_open_folder=self._open_folder_in_new_tab,
+                initial_scale=self._font_scales.get(self.font_size_var.get(), 1.0))
             self.panel_tabs.append(tabs)
             tabs.panel_number = len(self.panel_tabs)
             tabs.redraw()
@@ -48646,7 +48667,7 @@ class Commander(tk.Tk):
             pane.show_hidden = show_hidden
             pane.show_system = show_system
             pane.show_extensions = show_extensions
-            pane.set_quick_filter(filters[index] if index < len(filters) else "")
+            saved_filter = filters[index] if index < len(filters) else ""
             color = colors[index] if index < len(colors) else self.get_tab_color(pane.path)
             tabs.set_color(pane, color, notify=False)
             mode = locks[index] if index < len(locks) else "unlocked"
@@ -48657,10 +48678,11 @@ class Commander(tk.Tk):
             for col in pane.all_sort_columns:
                 marker = (" ▼" if descending else " ▲") if col == pane.sort_column else ""
                 pane.tree.heading("#0" if col == "name" else col, text=pane.heading_labels[col] + marker)
-            # Startup's provisional name-sorted selection must not survive
-            # restoration of the actual sort/filter. Ordinary refresh retains it.
+            if saved_filter:
+                pane.set_quick_filter(saved_filter)
             pane._reset_view_on_refresh = True
-            pane.refresh()
+            if not pane.navigate(pane.path, bypass_lock=True) and pane.path != Path.home():
+                pane.navigate(Path.home(), bypass_lock=True)
 
     def _schedule_save(self, _event=None) -> None:
         if not self._ready:
@@ -51453,13 +51475,7 @@ class Commander(tk.Tk):
             pane._vcs_requested_at = 0
             if self.vcs_overlay_var.get():
                 pane._request_vcs_statuses()
-            def redraw(parent='', pane=pane):
-                for iid in pane.tree.get_children(parent):
-                    tags = pane.tree.item(iid, 'tags')
-                    if tags and tags[0] != 'PFC_INLINE_PLACEHOLDER':
-                        pane.tree.item(iid, image=pane._icon(Path(tags[0]), pane.tree.set(iid, 'size') == '<DIR>'))
-                    redraw(iid, pane)
-            redraw()
+            pane.redraw_row_icons()
         self.save_config()
 
     def set_system_visibility(self) -> None:

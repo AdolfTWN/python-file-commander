@@ -200,6 +200,13 @@ with tempfile.TemporaryDirectory(prefix='pfc-interaction-soak-') as raw:
                 frame=window.current_comparison()
                 if is_review:
                     assert type(frame).__name__=='ReviewCompare','Wide fixture did not use the large-file Review engine'
+                    # Exercise completion as well as closing in-flight reviews.
+                    # A fixed 1 s sample alone can miss every completion on x64.
+                    if DURATION > 180 and not review_cycles:
+                        limit = time.monotonic() + 60
+                        while frame.busy and time.monotonic() < limit:
+                            pump(app, .05)
+                        assert not frame.busy and frame.alignment, 'Wide review never completed'
                     review_cycles+=1;review_completed+=not getattr(frame,'busy',False)
                     if not frame.busy:
                         frame.next();frame.mark_reviewed();assert frame.checked

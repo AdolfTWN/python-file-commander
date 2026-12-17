@@ -368,6 +368,7 @@ def cloud_badge_geometry(size: int) -> tuple[int, int]:
     return diameter,size-diameter
 
 
+@lru_cache(maxsize=48)
 def folder_nav_icon_png(kind: str, size: int) -> bytes:
     """Small, antialiased navigation glyphs; no Shell calls or disk access."""
     scale, extent = size*4/24, size*4
@@ -463,7 +464,11 @@ class ShellIconProvider:
             if icon is None:
                 # A transient Shell lookup failure must not hide known status
                 # badges or poison the cache with an invisible image.
-                png=folder_nav_icon_png('folder' if is_dir else 'file',self.size)
+                # Share only immutable pixels. The Shell worker updates each
+                # path's Tk image independently when its own icon arrives.
+                png = latency_call(self._ui_latency, 'Prepare placeholder icon',
+                                   folder_nav_icon_png, 'folder' if is_dir else 'file',
+                                   self.size, item=path, is_dir=is_dir)
                 icon=PhotoImage(data=base64.b64encode(png).decode('ascii'),format='png')
             if icon is not None and overlay:
                 icon = self._with_overlay(icon, overlay)

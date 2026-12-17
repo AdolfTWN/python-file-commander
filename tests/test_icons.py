@@ -14,6 +14,15 @@ from pycommander.icons import (FILE_ATTRIBUTE_NORMAL, SHGFI_ICON,
 
 
 class IconTests(unittest.TestCase):
+    def test_placeholder_pixels_are_reused_across_paths_but_not_sizes_or_kinds(self):
+        folder_nav_icon_png.cache_clear()
+        png = folder_nav_icon_png("folder", 48)
+        for _ in range(22):
+            self.assertIs(png, folder_nav_icon_png("folder", 48))
+        self.assertEqual(1, folder_nav_icon_png.cache_info().misses)
+        self.assertNotEqual(png, folder_nav_icon_png("file", 48))
+        self.assertNotEqual(png, folder_nav_icon_png("folder", 24))
+
     def test_navigation_icons_are_distinct_scaled_antialiased_rgba(self):
         for size in (18,27,54):
             images = [folder_nav_icon_png(kind,size) for kind in ('folder','drive','pc')]
