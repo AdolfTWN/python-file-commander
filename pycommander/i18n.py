@@ -11,6 +11,7 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    "Improved: Restore tabs directly, reuse placeholder artwork and zoom without rebuilding file rows.": ("改善：直接還原分頁、重用暫用圖示，縮放時不再重建檔案清單。", "改进：直接恢复标签页、复用占位图标，缩放时不再重建文件列表。", "개선: 탭을 바로 복원하고 임시 아이콘을 재사용하며 확대할 때 파일 목록을 다시 만들지 않습니다."),
     "Date": ("日期", "日期", "날짜"),
     "Inspect one row · Copy applies to all {count}": ("逐列檢視 · 確認將複製全部 {count} 項", "逐行查看 · 确认将复制全部 {count} 项", "행별 확인 · 전체 {count}개 복사"),
     "Redesigned: Higher contrast, compact panel controls and clearer copy and move directions.": ("改版：提高對比，精簡面板控制區，標明複製與移動方向。", "改版：提高对比度，精简面板控件，标明复制和移动方向。", "변경: 대비 향상, 간결한 패널, 명확한 복사 및 이동 방향."),
