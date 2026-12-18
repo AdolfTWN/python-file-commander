@@ -1,11 +1,24 @@
 """Font-scaled rich size units over native Treeview cells; no polling or I/O."""
 import tkinter as tk
 import tkinter.font as tkfont
+from datetime import date as calendar_date
 from tkinter import ttk
 
 from .marquee import forward_tree_event
 from .columnsettings import font_snapshot
 from .dialogs import release_owned_fonts
+
+
+def compact_date_label(value, room, measure, year):
+    """Preserve date order; never present a clipped year as a timestamp."""
+    parts = value.split('/')
+    options = [value]
+    if len(parts) == 3:
+        options.append('/'.join(part[2:] if len(part) == 4 else part for part in parts))
+        if year in parts:
+            options.append('/'.join(part for part in parts if part != year))
+    options.append('…')
+    return next((text for text in options if measure(text) <= room), '')
 
 
 class SizeUnitCells:
@@ -85,6 +98,7 @@ class SizeUnitCells:
         height, width = self.tree.winfo_height(), self.tree.winfo_width()
         # Walk screen rows, not all directory entries (including expanded trees).
         y, used, seen = 1, 0, set()
+        year = str(calendar_date.today().year)
         while y < height:
             iid = self.tree.identify_row(y)
             if not iid or iid in seen:
@@ -95,7 +109,7 @@ class SizeUnitCells:
             # searching, keyboard navigation and the selected-name marquee.
             if compact and iid != self.pane.name_marquee.item:
                 label = self.tree.item(iid,'text')
-                bounds = self.pane.name_marquee.text_bounds(iid)
+                bounds = self.pane.name_marquee.text_bounds(iid, partial=True)
                 if bounds and self.font.measure(label)>bounds[2]:
                     x,top,w,h=bounds
                     ext = self.tree.set(iid,'ext') if 'ext' in self.tree.cget('displaycolumns') else ''
@@ -124,12 +138,8 @@ class SizeUnitCells:
                     # scrolling still reveals the unmodified timestamp.
                     date = self.tree.set(iid,'modified').partition(' ')[0]
                     w = width-date_box[0]-14
-                    if date and self.font.measure(date)>w:
-                        parts=date.split('/')
-                        if len(parts)==3:
-                            parts=[part[2:] if len(part)==4 else part for part in parts]
-                            date='/'.join(parts)
-                    if date and self.font.measure(date)<=w:
+                    if date and w+12>0:
+                        date=compact_date_label(date,w,self.font.measure,year)
                         states = (("selected",) if iid in selected else ()) + (("focus",) if focused else ())
                         cell=self._cell(used);used+=1
                         cell.configure(background=style.lookup(name,'background',states) or 'white')

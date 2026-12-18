@@ -125,15 +125,16 @@ class NameMarquee:
                 and not self.pane._drag_press_item and not self.pane._dragging
                 and self.pane._inline_editor is None)
 
-    def text_bounds(self, iid):
+    def text_bounds(self, iid, *, partial=False):
         """Locate native text after indentation, expander and icon (any theme)."""
         box = self.tree.bbox(iid, "#0")
         if not box:
             return None
         x, y, width, height = box
         right = min(x+width-2, self.tree.winfo_width()-2)
-        center = y+height//2
-        if y < 0 or y+height > self.tree.winfo_height():
+        bottom = self.tree.winfo_height()
+        center = min(y+height//2, bottom-3)
+        if y < 0 or center < y or (not partial and y+height > bottom):
             return None
         for left in range(max(2, x), right):
             if self.tree.identify_element(left, center) == "text":

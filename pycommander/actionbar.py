@@ -43,6 +43,10 @@ class ActionBarLayout:
                         'F11': 'Copy all selected full paths as text.',
                         'F12': 'Focus and select the path bar for direct paste.'}
         full = self.labels[key][0]
+        if key in ('F5', 'F6'):
+            source, target = self.app.panes()
+            count = tr('{count} selected items', count=len(source.tree.selection()))
+            return full + '\n' + count + ('' if source is target else '\n→ ' + target.display_path())
         return full + ('\n' + tr(descriptions[key]) if key in descriptions else '')
 
     def set_label(self, key, full, compact=None):

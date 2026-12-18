@@ -971,6 +971,7 @@ class SyncPlanDialog(tk.Toplevel):
         self.tree.configure(yscrollcommand=scroll.set)
         buttons = ttk.Frame(self, padding=8); buttons.pack(side="bottom",fill="x")
         self.review_progress = ttk.Label(buttons, anchor="w")
+        self.plan_count = len(plans)
         # The table can clip a common path prefix at high zoom. Let users
         # inspect either full path without scrolling the other column away.
         details = ttk.Frame(self, padding=(8, 2))
@@ -989,7 +990,7 @@ class SyncPlanDialog(tk.Toplevel):
         scroll.pack(side="right", fill="y", padx=(0, 8)); self.tree.pack(fill="both", expand=True, padx=(8, 0))
         cancel = ttk.Button(buttons, text=tr("Cancel"), command=self.cancel)
         cancel.pack(side="right")
-        execute = ttk.Button(buttons, text=tr("Execute Copy Plan"), command=self.execute)
+        execute = ttk.Button(buttons, text=tr("Copy all {count}", count=len(plans)), command=self.execute)
         execute.pack(side="right", padx=(0, 4))
         self.review_progress.pack(side="left", fill="x", expand=True)
         ToolTip(cancel, lambda: tr("Cancel")+" (Esc)")
@@ -1007,12 +1008,13 @@ class SyncPlanDialog(tk.Toplevel):
                 first = self.tree.get_children()[0]
                 self.tree.selection_set(first)
                 self.tree.focus(first)
-            self.review_progress.configure(text=f"{stop} / {len(plans)}")
+            self.review_progress.configure(text=tr("Loaded {count} / {total}", count=stop, total=len(plans)))
             if stop < len(plans):
                 schedule_owned_after(self,'review',5,lambda:fill(stop))
             else:
                 self.ready = bool(plans)
                 if self.ready:
+                    self._inspect_pair()
                     execute.state(['!disabled'])
         fill()
 
@@ -1020,6 +1022,9 @@ class SyncPlanDialog(tk.Toplevel):
         selected = self.tree.selection()
         if not selected:
             return
+        if self.ready:
+            self.review_progress.configure(text=tr("Inspecting {row} of {total}",
+                                                    row=self.tree.index(selected[0])+1, total=self.plan_count))
         for entry, value in zip(self.path_details, self.tree.item(selected[0], "values")[1:]):
             entry.configure(state="normal")
             entry.delete(0, "end")

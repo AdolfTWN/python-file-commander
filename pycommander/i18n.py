@@ -11,6 +11,15 @@ LANGUAGES = (
 _language = "en"
 
 _SINGLE_PANEL_TRANSLATIONS = {
+    "Improved: Load hidden tabs on demand and block rename and compare on outdated search results.": ("改善：切換分頁時才載入內容；搜尋條件變更後，須重新搜尋才能改名或比較。", "改进：切换标签页时才加载内容；搜索条件更改后，须重新搜索才能重命名或比较。", "개선: 숨긴 탭은 선택할 때 읽고 검색 조건 변경 시 다시 검색해야 이름 변경 및 비교가 가능합니다."),
+    "Wait for loading or refresh the unavailable folder.": ("請等候載入完成，或重新整理無法讀取的資料夾。", "请等待加载完成，或刷新无法读取的文件夹。", "로딩이 끝날 때까지 기다리거나 읽을 수 없는 폴더를 새로 고치세요."),
+    "Previous results: {mask}": ("上次結果：{mask}", "上次结果：{mask}", "이전 결과: {mask}"),
+    "{count} selected · Select exactly two to compare": ("已選 {count} 筆 · 請只選兩筆比對", "已选 {count} 项 · 请仅选两项比较", "{count}개 선택 · 비교할 두 항목만 선택하세요"),
+    "{count} selected · Alt+Enter: full path": ("已選 {count} 筆 · Alt+Enter 查看完整路徑", "已选 {count} 项 · Alt+Enter 查看完整路径", "{count}개 선택 · Alt+Enter: 전체 경로"),
+    "F9 Compare": ("F9 比較", "F9 比较", "F9 비교"),
+    "Copy all {count}": ("複製全部 {count} 筆", "复制全部 {count} 项", "전체 {count}개 복사"),
+    "Loaded {count} / {total}": ("已載入 {count} / {total}", "已加载 {count} / {total}", "{count} / {total} 로드됨"),
+    "Inspecting {row} of {total}": ("檢視第 {row} 筆 · 共 {total} 筆", "查看第 {row} 项 · 共 {total} 项", "{total}개 중 {row}번째 확인"),
     "Improved: Restore tabs directly, reuse placeholder artwork and zoom without rebuilding file rows.": ("改善：直接還原分頁、重用暫用圖示，縮放時不再重建檔案清單。", "改进：直接恢复标签页、复用占位图标，缩放时不再重建文件列表。", "개선: 탭을 바로 복원하고 임시 아이콘을 재사용하며 확대할 때 파일 목록을 다시 만들지 않습니다."),
     "Date": ("日期", "日期", "날짜"),
     "Inspect one row · Copy applies to all {count}": ("逐列檢視 · 確認將複製全部 {count} 項", "逐行查看 · 确认将复制全部 {count} 项", "행별 확인 · 전체 {count}개 복사"),

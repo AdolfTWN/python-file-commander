@@ -294,6 +294,7 @@ class SearchWindow(tk.Toplevel):
         body.bind('<Configure>',lambda e:self.empty_hint.configure(wraplength=max(150,e.width-60)))
         self.tree.bind("<Double-1>", self.double_click_result)
         self.tree.bind("<Return>", lambda _e: (self.go_selected(),'break')[1])
+        self.tree.bind('<Alt-Return>', self._show_paths)
         self.tree.bind('<Button-3>',self.context_menu)
         self.tree.bind('<Shift-F10>',self.context_menu)
         self.tree.bind('<<TreeviewSelect>>',lambda _e:self._sync_result_actions())
@@ -371,10 +372,30 @@ class SearchWindow(tk.Toplevel):
                                    columnspan=1 if same_row else 3,sticky='w',padx=(8,0) if same_row else 0)
         else:self.progress_eta.grid_remove()
 
+    def _stale_results(self):
+        return self._submitted_fields is not None and self._query_values() != self._submitted_fields
+
+    def _result_actions(self, selected):
+        busy = self.search_state in ('running','cancelling','resetting')
+        current = not self._stale_results()
+        return (selected>0, bool(self.results) and self.on_send_listing is not None,
+                current and selected==1 and not busy, selected>0,
+                current and selected==2 and self.on_compare is not None, selected>0)
+
     def _sync_result_actions(self):
-        selected=len(self.tree.selection());busy=self.search_state in ('running','cancelling','resetting')
-        available=(selected>0,bool(self.results) and self.on_send_listing is not None,selected==1 and not busy,selected>0,
-                   selected>=2 and self.on_compare is not None,selected>0)
+        selected = len(self.tree.selection())
+        available = self._result_actions(selected)
+        if self._stale_results():
+            summary = tr("Previous results: {mask}", mask=self._submitted_fields[1].strip() or '*')
+        elif selected > 2:
+            summary = tr("{count} selected · Select exactly two to compare", count=selected)
+        elif selected:
+            summary = tr("{count} selected · Alt+Enter: full path", count=selected)
+        else:
+            summary = self._filter_summary
+        if self.criteria_label.cget('text') != summary:
+            self.criteria_label.configure(text=summary)
+            self._layout_shortcuts()
         if getattr(self,'_result_availability',None)==available:return
         self._result_availability=available
         for button,enabled in zip(self.result_buttons,available):button.configure(state='normal' if enabled else 'disabled')
@@ -550,8 +571,8 @@ class SearchWindow(tk.Toplevel):
             parts.append(f"{tr('Modified within days:')} {self.days_var.get().strip()}")
         if self.case_var.get():
             parts.append(tr("Case sensitive"))
-        self.criteria_label.configure(text=f"{tr('Filters:')} " + " · ".join(parts))
-        self._layout_shortcuts()
+        self._filter_summary = f"{tr('Filters:')} " + " · ".join(parts)
+        self._sync_result_actions()
         if self._submitted_fields is not None:
             self._show_search_state()
 
@@ -566,7 +587,7 @@ class SearchWindow(tk.Toplevel):
         self.max_size_var.set("")
         self.size_unit_var.set('kB')
         self.days_var.set("")
-        if self.search_state not in ('running','cancelling'):
+        if self.search_state not in ('running','cancelling') and not self._stale_results():
             self.status.configure(text=tr("Filters cleared"))
         self.mask_entry.focus_set()
         self.mask_entry.selection_range(0, "end")
@@ -622,6 +643,7 @@ class SearchWindow(tk.Toplevel):
         self._reset_column_measurements()
         self.find_button.configure(state="disabled"); self.cancel_button.configure(state="normal")
         self._submitted_fields = self._query_values()
+        self._result_root = criteria['root']
         self.search_state='running'; self._scanned_folders=self._skipped=0
         self._set_query_enabled(False)
         self._progress_started = time.monotonic(); self._elapsed_finished = None
@@ -649,7 +671,7 @@ class SearchWindow(tk.Toplevel):
             if message[0] == "item":
                 _, path, stat = message; self.results.append(path)
                 is_dir=statlib.S_ISDIR(stat.st_mode)
-                folder = str(path.parent)
+                folder = self._folder_label(path.parent)
                 size_text = "<DIR>" if is_dir else f"{stat.st_size:,}"
                 try:modified = datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M")
                 except (OSError,ValueError,OverflowError):modified='—'
@@ -715,8 +737,7 @@ class SearchWindow(tk.Toplevel):
                 'partial':'Search incomplete — {count} found; some items could not be read',
                 'failed':'Search failed — {count} partial results'}
         status=tr(labels[self.search_state],count=count)
-        if (self.search_state == "complete" and self._submitted_fields is not None
-                and self._query_values() != self._submitted_fields):
+        if self.search_state == "complete" and self._stale_results():
             status = tr("Filters changed · Search again")
         if self.status.cget('text')!=status:self.status.configure(text=status)
         if self.search_state!='ready':
@@ -748,12 +769,26 @@ class SearchWindow(tk.Toplevel):
         return [Path(self.tree.item(iid, "tags")[0]) for iid in self.tree.selection()
                 if self.tree.item(iid, "tags")]
 
+    def _folder_label(self, parent):
+        # Keep identity and sorting on the original path, even after edits.
+        root = getattr(self, '_result_root', None)
+        if root is not None and parent.is_relative_to(root):
+            relative = parent.relative_to(root)
+            if len(relative.parts) > 1:
+                return '.' + os.sep + str(relative)
+        return str(parent)
+
+    def _show_paths(self, _event=None):
+        paths = self.selected_paths()
+        if 1 <= len(paths) <= 2:
+            messagebox.showinfo(tr("Path"), "\n\n".join(map(str, paths)), parent=self)
+        return 'break'
+
     def rename_selected(self):
         # A live worker may still emit paths under the old name. Do not mutate
         # files until traversal has stopped and all queued results are drained.
-        if self.search_state in ('running','cancelling','resetting'):return 'break'
         paths=self.selected_paths()
-        if len(paths)!=1:return 'break'
+        if not self._result_actions(len(paths))[2]:return 'break'
         original=paths[0]
         name=simpledialog.askstring(tr('Rename'),tr('New name:'),initialvalue=original.name,parent=self)
         if name is None or name==original.name:return 'break'
@@ -772,7 +807,7 @@ class SearchWindow(tk.Toplevel):
             except ValueError:new=path
             updated.append(new)
             if new!=path:
-                values=list(self.tree.item(iid,'values'));values[0]=str(new.parent)
+                values=list(self.tree.item(iid,'values'));values[0]=self._folder_label(new.parent)
                 self.tree.item(iid,text=new.name,tags=(str(new),),values=values)
                 try:values[4]=search_attributes(new,new.stat())
                 except OSError:pass  # A concurrent removal is handled on navigation.
@@ -804,10 +839,7 @@ class SearchWindow(tk.Toplevel):
             self.on_preview(ordered, paths[0], paths)
     def compare_selected(self):
         paths = self.selected_paths()
-        if len(paths) < 2:
-            messagebox.showinfo(tr("Compare"), tr("Select two search results first."), parent=self)
-            return
-        if self.on_compare is not None:
+        if self._result_actions(len(paths))[4]:
             self.on_compare(paths[0], paths[1])
     def send_listing(self):
         paths = [Path(self.tree.item(iid, "tags")[0]) for iid in self.tree.get_children()

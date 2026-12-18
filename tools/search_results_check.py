@@ -74,8 +74,21 @@ def main():
             assert s.focus_get() is s.mask_entry and s.mask_entry.selection_present()
             s.min_size_var.set('1.5');s.max_size_var.set('2');s.size_unit_var.set('MB')
             assert s.status.cget('text')==pfc.tr('Filters changed · Search again')
+            assert s.result_buttons[2].instate(['disabled']) and s.results_menu.entrycget(5,'state')=='disabled'
+            with patch.object(search.simpledialog,'askstring') as prompt:
+                s.rename_selected()
+                assert not prompt.called
             assert s.criteria()['min_size']==1.5*1024**2 and s.criteria()['max_size']==2*1024**2
             s.clear_filters()
+            s.tree.selection_set([row(hidden),row(both),row(normal)]);settle(app)
+            assert s.result_buttons[4].instate(['disabled']) and s.results_menu.entrycget(2,'state')=='disabled'
+            with patch.object(s,'on_compare') as compare:
+                s.tree.focus_force();s.tree.event_generate('<F9>');settle(app)
+                assert not compare.called
+            s.tree.selection_set(row(normal));settle(app)
+            with patch.object(search.messagebox,'showinfo') as info:
+                s.tree.event_generate('<Alt-Return>');settle(app)
+                assert info.call_args.args[1]==str(normal)
             # Search hotkeys must not fall through to Commander bind_all and
             # act on the background file list or overwrite the clipboard.
             s.tree.selection_set((row(hidden),row(both)));s.tree.focus_force();settle(app)

@@ -167,7 +167,8 @@ def middle_ellipsize(text: str, max_width: int, measure) -> str:
 # The single-file builder replaces this fallback with a fixed date literal.
 BUILD_DATE = datetime.now().strftime("%Y/%m/%d")
 VERSION_HISTORY = (
-    ("v0.20.0", "2026/12/15", (
+    ("v0.20.0", "2026/12/18", (
+        "Improved: Load hidden tabs on demand and block rename and compare on outdated search results.",
         "Redesigned: Higher contrast, compact panel controls and clearer copy and move directions.",
         "Fixed: Quick Filter targets the focused panel and keeps search results in their tab.",
         "Improved: F4 keyboard navigation, changed filter alerts and full paths in F9 review.",
@@ -1159,6 +1160,7 @@ class FilePane(ttk.Frame):
         self._signature = None
         self._listing_rows = ()
         self._listing_snapshot_key = None
+        self._restore_pending = False
         self._prepared_listing = None
         self._result_listing_paths = ()
         self._listing_failure_key=None
@@ -1948,8 +1950,14 @@ class FilePane(ttk.Frame):
         if self._inline_editor is not None:
             self._finish_inline_name(False, lambda _name: None)
 
+    def restore_listing(self):
+        if self._restore_pending and not self._directory_disposed:
+            self.navigate(self.path, bypass_lock=True)
+
     @latency_action('Open folder')
     def navigate(self, path: Path, bypass_lock: bool = False) -> bool:
+        restoring = self._restore_pending and path == self.path
+        self._restore_pending = False
         if self._directory_request is not None:
             self._directory_request.cancel()
         try:
@@ -1993,6 +2001,12 @@ class FilePane(ttk.Frame):
             return False
         except OSError as exc:
             self.path_var.set(str(self.path))
+            if restoring:
+                # Never substitute another transfer destination for an offline tab.
+                self.path_bar.set_location(self.display_path())
+                self._listing_failed(exc)
+                self.status.configure(text=tr("Cannot open folder"))
+                return False
             log=getattr(self.winfo_toplevel(),'debug_log',None)
             if log is not None:log.exception('navigation.failed',exc)
             latency_user_wait(monitor, messagebox.showerror, tr("Cannot open folder"), str(exc))
@@ -2154,7 +2168,7 @@ class FilePane(ttk.Frame):
 
     @latency_action('Refresh file list')
     def refresh(self, *, _reuse_listing=False) -> None:
-        if self._directory_request is not None:
+        if self._restore_pending or self._directory_request is not None:
             return
         if self._inline_editor is not None:
             return
@@ -2330,6 +2344,12 @@ class FilePane(ttk.Frame):
             # One useful filename beats a single character plus extension.
             # Detail columns remain reachable via horizontal scrolling.
             name_minimum = max(name_minimum, available)
+        # A Treeview requests its column sum from the parent Panedwindow.
+        # Rounding the 45% minimum on each Configure can move the sash back
+        # and forth by one pixel forever. Keep the prior minimum within 1px.
+        previous_minimum = self.tree.column("#0", "minwidth")
+        if abs(previous_minimum - name_minimum) <= 1:
+            name_minimum = previous_minimum
         for value_index, column in enumerate(self.columns):
             if column not in self.tree.cget('displaycolumns'):
                 continue
@@ -2703,6 +2723,8 @@ class PaneTabs(ChamferNotebook):
         try:
             pane = self.current()
             self.on_activate(pane)
+            if pane._directory_disposed or pane is not self.current():
+                return
             self.after_idle(pane.focus_file_list)
         except tk.TclError:
             return
@@ -2714,7 +2736,7 @@ class PaneTabs(ChamferNotebook):
         previous = self._selected
         result = super().select(tab)
         if previous is not None and previous is not self._selected:
-            if previous.lock_mode == "reset" and previous.locked_path is not None:
+            if not previous._restore_pending and previous.lock_mode == "reset" and previous.locked_path is not None:
                 previous.navigate(previous.locked_path, bypass_lock=True)
         return result
 
@@ -3013,19 +3035,21 @@ class Commander(tk.Tk):
             tabs.panel_number = len(self.panel_tabs)
             tabs.redraw()
         self.left_tabs, self.right_tabs = self.panel_tabs[:2]
-        self.left = self.left_tabs.current()
-        self.right = self.right_tabs.current()
         for tabs in self.visible_panel_tabs():
             split.add(tabs, weight=1)
         for section, tabs in zip(PANEL_SECTIONS, self.panel_tabs):
             self._restore_tab(tabs, section)
             self._restore_panel_options(tabs, section)
             tabs.set_theme(self.palette)
+        self.left = self.left_tabs.current()
+        self.right = self.right_tabs.current()
         active_section = self.config_data.get("state", "active_panel", fallback="left")
         active_index = PANEL_SECTIONS.index(active_section) if active_section in PANEL_SECTIONS else 0
         if active_index >= (self._multi_panel_count if self.panel_count_var.get() == 1 else self.panel_count_var.get()):
             active_index = 0
         self.active = self.panel_tabs[active_index].current()
+        for pane in self.visible_panes():
+            pane.restore_listing()
         self.single_tabs = SharedTabBar(self, self)
         self.folder_tree = RootFolderTree(split, self._tree_navigate, self._tree_context)
         split.bind('<ButtonRelease-1>', self._remember_tree_ratio, add='+')
@@ -3353,9 +3377,12 @@ class Commander(tk.Tk):
             paths = json.loads(self.config_data.get(side, "tabs", fallback="[]"))
         except (json.JSONDecodeError, TypeError):
             paths = []
-        candidates = [Path(value).expanduser() for value in paths]
-        valid = [path for path in candidates if path.is_dir()]
-        return valid or [Path.home()]
+        # Do not stat hidden network/cloud paths on the Tk thread. Keep the
+        # original tab indices so filters and locks stay with the correct tab.
+        if not isinstance(paths, list):
+            return [Path.home()]
+        return [Path(value) if isinstance(value, str) and value and '\x00' not in value
+                else Path.home() for value in paths] or [Path.home()]
 
     def _restore_tab(self, tabs: PaneTabs, side: str) -> None:
         index = self.config_data.getint(side, "selected", fallback=0)
@@ -3392,7 +3419,7 @@ class Commander(tk.Tk):
             mode = locks[index] if index < len(locks) else "unlocked"
             pane.lock_mode = mode if mode in {"unlocked", "locked", "reset"} else "unlocked"
             locked = Path(locked_paths[index]) if index < len(locked_paths) else pane.path
-            pane.locked_path = locked if pane.lock_mode != "unlocked" and locked.is_dir() else None
+            pane.locked_path = locked if pane.lock_mode != "unlocked" and locked.is_absolute() else None
             tabs.set_lock(pane, pane.lock_mode, notify=False)
             for col in pane.all_sort_columns:
                 marker = (" ▼" if descending else " ▲") if col == pane.sort_column else ""
@@ -3400,8 +3427,7 @@ class Commander(tk.Tk):
             if saved_filter:
                 pane.set_quick_filter(saved_filter)
             pane._reset_view_on_refresh = True
-            if not pane.navigate(pane.path, bypass_lock=True) and pane.path != Path.home():
-                pane.navigate(Path.home(), bypass_lock=True)
+            pane._restore_pending = True
 
     def _schedule_save(self, _event=None) -> None:
         if not self._ready:
@@ -4273,12 +4299,16 @@ class Commander(tk.Tk):
     def set_active(self, pane: FilePane) -> None:
         previous = getattr(self, 'active', None)
         if (self._single_layout and not self._single_busy and previous is not None and previous is not pane
-                and previous.lock_mode == 'reset' and previous.locked_path is not None
+                and not previous._restore_pending and previous.lock_mode == 'reset' and previous.locked_path is not None
                 and self._tabs_for(previous) is not self._tabs_for(pane)):
             self._single_busy = True
             try: previous.navigate(previous.locked_path, bypass_lock=True)
             finally: self._single_busy = False
         self.active = pane
+        if self._ready:
+            pane.restore_listing()
+            if self.active is not pane:
+                return
         self.show_hidden_var.set(pane.show_hidden)
         self.show_system_var.set(pane.show_system)
         self.show_extensions_var.set(pane.show_extensions)
@@ -4321,10 +4351,10 @@ class Commander(tk.Tk):
         target_number = transfer_target_index(source_index, len(visible)) + 1
         for key, verb in (('F5','Copy'),('F6','Move')):
             if target_number <= source_index:
-                label = f"{key} P{target_number} ← {tr(verb)}"
+                label = f"{key} {tr(verb)} P{target_number}←P{source_index+1}"
                 compact = f"{key} P{target_number}←{tr(verb)}"
             else:
-                label = f"{key} {tr(verb)} → P{target_number}"
+                label = f"{key} {tr(verb)} P{source_index+1}→P{target_number}"
                 compact = f"{key} {tr(verb)}→P{target_number}"
             self.action_bar.set_label(key, label, compact)
 
@@ -4489,6 +4519,8 @@ class Commander(tk.Tk):
             self.set_active(self.panel_tabs[0].current())
         else:
             self.set_active(self.active)
+        for pane in self.visible_panes():
+            pane.restore_listing()
         self.update_idletasks()
         if count > 1:
             self._place_tree_sash()
@@ -6220,7 +6252,17 @@ class Commander(tk.Tk):
             pane.refresh()
         self.save_config()
 
+    def _panes_ready(self):
+        if any(p._restore_pending or p._directory_request is not None or
+               (p.mode == 'files' and (p._listing_snapshot_key is None or p._listing_failure_key is not None))
+               for p in set(self.panes())):
+            messagebox.showwarning(tr('Cannot open folder'), tr('Wait for loading or refresh the unavailable folder.'), parent=self)
+            return False
+        return True
+
     def compare_selected(self) -> None:
+        if not self._panes_ready():
+            return
         if self._single_layout:
             items = self.active.selected_paths()
             if len(items) == 2:
@@ -6782,12 +6824,14 @@ class Commander(tk.Tk):
         return result
 
     def _run(self, verb: str, operation) -> None:
+        if not self._panes_ready(): return
         source, target = self.panes()
         self._execute_transfer(verb, operation, source.selected_paths(), target.path)
 
     def copy(self) -> None:
         if self._single_layout:
             self._single_transfer('Copy', copy_items); return
+        if not self._panes_ready(): return
         source, target = self.panes()
         self._execute_transfer("Copy", copy_items, source.selected_paths(), target.path,
                                confirm=False)

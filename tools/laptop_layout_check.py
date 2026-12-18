@@ -94,6 +94,14 @@ with tempfile.TemporaryDirectory(prefix='pfc-laptop-') as raw:
         # laptop fixture. Native startup frames can lag a pending Tk geometry.
         settle(app, .5)
         for pane in app.visible_panes(): pane.navigate(directory)
+        # 45% rounding near this width once oscillated by one pixel during
+        # update_idletasks; the application never returned from zoom.
+        app.geometry('1200x720+0+0'); settle(app)
+        app.font_size_var.set('xxl'); app.apply_font_size(save=False); settle(app)
+        divider = app.split.sashpos(0)
+        settle(app, .25)
+        assert app.split.sashpos(0) == divider, 'Unstable divider after zoom'
+        print('PASS: two-panel XXL zoom settles at 1200x720', flush=True)
         # Exact client size: unlike screenshots of empty/default-size windows,
         # this must retain the recovery control at the owner's laptop scale.
         app.geometry('1260x650+0+0')

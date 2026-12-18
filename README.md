@@ -4,7 +4,11 @@ Current code: **v0.20.0** — The active panel has a ▶ marker. F5/F6 show
 the destination panel. Click a filter or press Ctrl+Y, type, then use ↓ or
 Enter to return to the list, or Esc to clear. Search-result tabs keep their scope.
 In F4, Enter starts a search, ↓ moves to results, F3 previews and Ctrl+F
-returns to the name filter. In F9 review, select any row to inspect both full
+returns to the name filter. Use Alt+Enter to inspect one or two full paths.
+Compare requires exactly two results. After changing filters, search again
+before renaming or comparing. Hidden tabs load when selected; a failed
+restore keeps its original path and cannot silently redirect a transfer.
+In F9 review, select any row to inspect both full
 paths. Selection is for inspection only: confirming applies the entire plan.
 
 Since **v0.19.9**, F9 compares content by default and separates text

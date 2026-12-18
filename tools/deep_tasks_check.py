@@ -141,6 +141,8 @@ class DeepTasks(unittest.TestCase):
             view.set_action('right')
             self.assertEqual(view._plans(),[(a,x)])
             review=mod.SyncPlanDialog(view,view._plans());pump(self.app)
+            self.assertTrue(review.ready)
+            self.assertIn('1',review.review_progress.cget('text'))
             self.assertEqual([entry.get() for entry in review.path_details], [str(a), str(x)])
             self.assertTrue(all(entry.instate(['readonly']) for entry in review.path_details))
             review.event_generate('<Escape>');pump(self.app)

@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='pfc-startup-registry-') as raw:
             'sort_descending':'true' if case!='name' else 'false'}
     if case=='filtered':config['right']['tab_filters']=json.dumps(['file-01'])
     if case=='tabs':
-        config['right']['tabs']=json.dumps([str(folders['empty']),str(folders['right'])])
+        config['right']['tabs']=json.dumps([str(folders['empty']),str(folders['right']),str(root/'offline')])
         config['right']['selected']='1'
     ini=root/'pfc.ini'
     with ini.open('w') as stream:config.write(stream)
@@ -64,6 +64,20 @@ with tempfile.TemporaryDirectory(prefix='pfc-startup-registry-') as raw:
     try:
         pump(app,.6)
         if case!='registry':
+            if case=='tabs':
+                hidden, current, offline = app.right_tabs.panes()
+                assert app.right is current and current.path == folders['right']
+                assert hidden._restore_pending and offline._restore_pending
+                assert all(p._restore_pending for t in app.panel_tabs[2:] for p in t.panes())
+                app.right_tabs.select(hidden);pump(app)
+                assert not hidden._restore_pending and hidden._listing_snapshot_key is not None
+                app.right_tabs.select(offline);pump(app)
+                assert offline._listing_failure_key and offline.path == root/'offline'
+                with patch.object(api.messagebox,'showwarning') as warn:
+                    app.compare_selected()
+                    assert warn.called
+                app.right_tabs.select(current);pump(app)
+                assert app.active is current and app._panes_ready()
             for pane in (app.left,app.right):
                 children=pane.tree.get_children()
                 assert pane.tree.selection()==(children[0],),(case,pane.path,pane.tree.selection())
